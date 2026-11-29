@@ -330,7 +330,9 @@ export function VerificationGateDrawer({
                     ))}
                   </div>
                 ) : (
-                  <div className="card">No synthetic diagnostic PDF uploaded for this case yet.</div>
+                  <div className="card">
+                    No diagnostic lab PDF uploaded for this case yet. Extraction applies once a diagnostic lab PDF is received (or refer to reinsurer for waiver review).
+                  </div>
                 )}
 
                 <div style={{ display: 'flex', gap: '8px', marginTop: '12px', flexWrap: 'wrap' }}>
@@ -338,7 +340,8 @@ export function VerificationGateDrawer({
                     type="button"
                     className="btn btn-sm"
                     onClick={handleRunExtraction}
-                    disabled={isBusy}
+                    disabled={isBusy || !bundle.pdfFixture}
+                    title={!bundle.pdfFixture ? 'No diagnostic lab PDF received yet' : undefined}
                   >
                     {isBusy ? 'Extracting and verifying' : 'Run Extraction Pass'}
                   </button>

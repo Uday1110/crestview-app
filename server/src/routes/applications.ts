@@ -264,6 +264,12 @@ export function registerApplicationRoutes(app: FastifyInstance, ctx: AppContext)
         });
       }
 
+      if (!pdfFixture) {
+        return reply.status(400).send({
+          error: `No diagnostic lab PDF has been uploaded for ${id} yet; extraction applies after a lab PDF is received.`,
+        });
+      }
+
       let result: ExtractionResult;
       if (wantLiveLlm && ctx.geminiInvoker) {
         const geminiAdapter = new GeminiExtractionAdapter(ctx.geminiInvoker, () => promptConfig);
