@@ -1,0 +1,32 @@
+{
+  "applicationId": "CV-2026-4110",
+  "fileName": "CV-2026-4110_synthetic_lab_report.pdf",
+  "syntheticLabel": "SYNTHETIC DIAGNOSTIC PDF — DEMO FIXTURE ONLY (NOT A REAL PATIENT RECORD)",
+  "pages": [
+    {
+      "pageNumber": 1,
+      "lines": [
+        {
+          "lineNumber": 1,
+          "text": "SYNTHETIC DIAGNOSTIC PDF — DEMO FIXTURE ONLY"
+        },
+        {
+          "lineNumber": 2,
+          "text": "Crestview Partner Lab Panel (Synthetic) | Case: CV-2026-4110"
+        },
+        {
+          "lineNumber": 3,
+          "text": "Applicant: Applicant P.S. (Masked) | Age: 41 | Channel: Bancassurance"
+        },
+        {
+          "lineNumber": 4,
+          "text": "Fasting Blood Glucose      92            mg/dL      70 - 100"
+        },
+        {
+          "lineNumber": 5,
+          "text": "HbA1c (HPLC)               5.4           %          4.0 - 5.6"
+        }
+      ]
+    }
+  ]
+}

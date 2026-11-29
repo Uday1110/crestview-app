@@ -1,0 +1,29 @@
+%PDF-1.4
+% SYNTHETIC DIAGNOSTIC PDF — DEMO FIXTURE ONLY \(NOT A REAL PATIENT RECORD\)
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj
+4 0 obj << /Length 858 >> stream
+BT /F1 10 Tf 50 760 Td (1: SYNTHETIC DIAGNOSTIC PDF — DEMO FIXTURE ONLY) Tj ET
+BT /F1 10 Tf 50 744 Td (2: Crestview Partner Lab Panel \(Synthetic\) | Case: CV-2026-4104) Tj ET
+BT /F1 10 Tf 50 728 Td (3: Applicant: Priya Nair \(Masked\) | Age: 38 | Channel: Bancassurance) Tj ET
+BT /F1 10 Tf 50 712 Td (4: ---------------------------------------------------------------) Tj ET
+BT /F1 10 Tf 50 696 Td (5: TEST NAME                  RESULT        UNIT       REF RANGE) Tj ET
+BT /F1 10 Tf 50 680 Td (6: Fasting Blood Glucose      96            mg/dL      70 - 100) Tj ET
+BT /F1 10 Tf 50 664 Td (7: HbA1c \(HPLC\)               5.6           %          4.0 - 5.6  [LOW SCAN CONTRAST]) Tj ET
+BT /F1 10 Tf 50 648 Td (8: Serum Creatinine           0.88          mg/dL      0.60 - 1.20) Tj ET
+BT /F1 10 Tf 50 632 Td (9: End of Page 1 — Synthetic Lab Report) Tj ET
+endstream endobj
+5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+xref
+0 6
+0000000000 65535 f 
+0000000088 00000 n 
+0000000137 00000 n 
+0000000194 00000 n 
+0000000320 00000 n 
+0000001229 00000 n 
+trailer << /Size 6 /Root 1 0 R >>
+startxref
+1299
+%%EOF

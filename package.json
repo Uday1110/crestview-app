@@ -1,0 +1,22 @@
+{
+  "name": "crestview-underwriting-desk",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,web -c blue,green \"npm --workspace=server run dev\" \"npm --workspace=web run dev\"",
+    "build": "npm --workspace=server run build && npm --workspace=web run build",
+    "test": "npm --workspace=server run test && npm --workspace=web run test",
+    "test:e2e": "playwright test",
+    "seed": "npm --workspace=server run seed",
+    "typecheck": "npm --workspace=server run typecheck && npm --workspace=web run typecheck"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.2"
+  }
+}

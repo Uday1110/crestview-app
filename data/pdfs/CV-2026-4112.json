@@ -1,0 +1,32 @@
+{
+  "applicationId": "CV-2026-4112",
+  "fileName": "CV-2026-4112_synthetic_lab_report.pdf",
+  "syntheticLabel": "SYNTHETIC DIAGNOSTIC PDF — DEMO FIXTURE ONLY (NOT A REAL PATIENT RECORD)",
+  "pages": [
+    {
+      "pageNumber": 1,
+      "lines": [
+        {
+          "lineNumber": 1,
+          "text": "SYNTHETIC DIAGNOSTIC PDF — DEMO FIXTURE ONLY"
+        },
+        {
+          "lineNumber": 2,
+          "text": "Crestview Partner Lab Panel (Synthetic) | Case: CV-2026-4112"
+        },
+        {
+          "lineNumber": 3,
+          "text": "Applicant: Applicant M.K. (Masked) | Age: 37 | Channel: Agency"
+        },
+        {
+          "lineNumber": 4,
+          "text": "Fasting Blood Glucose      94            mg/dL      70 - 100"
+        },
+        {
+          "lineNumber": 5,
+          "text": "Cholesterol Total          184           mg/dL      < 200"
+        }
+      ]
+    }
+  ]
+}

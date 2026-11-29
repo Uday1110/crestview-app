@@ -1,0 +1,40 @@
+{
+  "applicationId": "CV-2026-4107",
+  "fileName": "CV-2026-4107_synthetic_lab_report.pdf",
+  "syntheticLabel": "SYNTHETIC DIAGNOSTIC PDF — DEMO FIXTURE ONLY (NOT A REAL PATIENT RECORD)",
+  "pages": [
+    {
+      "pageNumber": 1,
+      "lines": [
+        {
+          "lineNumber": 1,
+          "text": "SYNTHETIC DIAGNOSTIC PDF — DEMO FIXTURE ONLY"
+        },
+        {
+          "lineNumber": 2,
+          "text": "Crestview Partner Lab Panel (Synthetic) | Case: CV-2026-4107"
+        },
+        {
+          "lineNumber": 3,
+          "text": "Applicant: Applicant V.R. (Masked) | Age: 44 | Channel: Online"
+        },
+        {
+          "lineNumber": 4,
+          "text": "---------------------------------------------------------------"
+        },
+        {
+          "lineNumber": 5,
+          "text": "Cholesterol Total          212           mg/dL      < 200"
+        },
+        {
+          "lineNumber": 6,
+          "text": "Serum Creatinine           1.05          mg/dL      0.60 - 1.20 [BLURRED LINE]"
+        },
+        {
+          "lineNumber": 7,
+          "text": "End of Page 1 — Synthetic Lab Report"
+        }
+      ]
+    }
+  ]
+}
