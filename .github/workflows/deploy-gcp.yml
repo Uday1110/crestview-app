@@ -48,6 +48,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Authenticate to Google Cloud
+        id: auth
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
@@ -55,12 +56,24 @@ jobs:
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v2
 
+      - name: Resolve GCP Project ID
+        id: project
+        env:
+          INPUT_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID || vars.GCP_PROJECT_ID || steps.auth.outputs.project_id }}
+        run: |
+          PROJECT_ID="$(echo "${INPUT_PROJECT_ID}" | tr -d '[:space:]')"
+          if [ -z "${PROJECT_ID}" ]; then
+            echo "::error::GCP_PROJECT_ID is empty. Add GCP_PROJECT_ID to GitHub Repository Secrets (Settings -> Secrets and variables -> Actions -> Secrets)."
+            exit 1
+          fi
+          echo "id=${PROJECT_ID}" >> "${GITHUB_OUTPUT}"
+
       - name: Configure Docker for Artifact Registry
         run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
 
       - name: Build and push Docker image
         env:
-          IMAGE_TAG: ${{ env.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${{ env.AR_REPOSITORY }}/${{ env.SERVICE_NAME }}
+          IMAGE_TAG: ${{ env.GCP_REGION }}-docker.pkg.dev/${{ steps.project.outputs.id }}/${{ env.AR_REPOSITORY }}/${{ env.SERVICE_NAME }}
         run: |
           docker build -t "${IMAGE_TAG}:${{ github.sha }}" -t "${IMAGE_TAG}:latest" .
           docker push "${IMAGE_TAG}:${{ github.sha }}"
@@ -71,7 +84,7 @@ jobs:
         with:
           service: ${{ env.SERVICE_NAME }}
           region: ${{ env.GCP_REGION }}
-          image: ${{ env.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${{ env.AR_REPOSITORY }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
+          image: ${{ env.GCP_REGION }}-docker.pkg.dev/${{ steps.project.outputs.id }}/${{ env.AR_REPOSITORY }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
           env_vars: |
             DPIA_STATUS=${{ vars.DPIA_STATUS || 'pending' }}
             PROVIDER_MODE=${{ vars.PROVIDER_MODE || 'demo' }}
