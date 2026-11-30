@@ -1,8 +1,11 @@
 import cookie from '@fastify/cookie';
+import fastifyStatic from '@fastify/static';
 import type Database from 'better-sqlite3';
 import Fastify, { type FastifyInstance } from 'fastify';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { AppContext } from './auth/session.js';
-import { openDatabase } from './db/connection.js';
+import { getRepoRoot, openDatabase } from './db/connection.js';
 import { runMigrations } from './db/migrate.js';
 import { seedDatabase } from './db/seed.js';
 import { GoogleGenAiInvoker, type GeminiInvoker } from './domain/geminiAdapter.js';
@@ -53,7 +56,7 @@ export function buildApp(options: BuildAppOptions = {}): {
     geminiInvoker: resolvedInvoker,
   };
 
-  const app = Fastify({ logger: false });
+  const app = Fastify({ logger: false, trustProxy: true });
   app.register(cookie);
 
   const registeredRoutes: string[] = [];
@@ -66,6 +69,26 @@ export function buildApp(options: BuildAppOptions = {}): {
   registerAuthRoutes(app, ctx);
   registerApplicationRoutes(app, ctx);
   registerOperationsAndAdminRoutes(app, ctx);
+
+  const webDistDir = path.join(getRepoRoot(), 'web', 'dist');
+  const webIndexPath = path.join(webDistDir, 'index.html');
+  if (fs.existsSync(webIndexPath)) {
+    app.register(fastifyStatic, {
+      root: webDistDir,
+      prefix: '/',
+      wildcard: false,
+    });
+
+    app.setNotFoundHandler((request, reply) => {
+      if (request.url.startsWith('/api')) {
+        return reply.status(404).send({ error: 'Not found' });
+      }
+      if (request.method === 'GET' && request.headers.accept?.includes('text/html')) {
+        return reply.type('text/html').send(fs.readFileSync(webIndexPath, 'utf8'));
+      }
+      return reply.status(404).send({ error: 'Not found' });
+    });
+  }
 
   return { app, db, registeredRoutes };
 }

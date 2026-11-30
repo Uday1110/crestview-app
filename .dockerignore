@@ -1,0 +1,14 @@
+node_modules
+.git
+.env
+.env.*
+!.env.example
+data/*.db
+data/*.db-wal
+data/*.db-shm
+server/dist
+web/dist
+test-results
+playwright-report
+.playwright
+e2e

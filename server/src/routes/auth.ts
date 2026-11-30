@@ -51,6 +51,7 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppContext): void 
     reply.setCookie(SESSION_COOKIE_NAME, sessionId, {
       httpOnly: true,
       sameSite: 'lax',
+      secure: request.protocol === 'https',
       path: '/',
     });
 

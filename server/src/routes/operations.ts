@@ -1,7 +1,16 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { requireAuth, requireRoles, writeAuditEvent, type AppContext } from '../auth/session.js';
+import {
+  authenticateSession,
+  requireAuth,
+  requireRoles,
+  writeAuditEvent,
+  type AppContext,
+} from '../auth/session.js';
+import { getRepoRoot } from '../db/connection.js';
 import { parseExtractionPromptConfig } from '../domain/geminiAdapter.js';
 import type { RuleSet } from '../domain/types.js';
 
@@ -499,10 +508,30 @@ export function registerOperationsAndAdminRoutes(app: FastifyInstance, ctx: AppC
     '/health-desk': ['admin'],
   };
 
+  const webIndexPath = path.join(getRepoRoot(), 'web', 'dist', 'index.html');
+
   for (const [screenPath, allowedRoles] of Object.entries(screenRoleMap)) {
-    app.get(screenPath, { preHandler: requireAuth(ctx) }, async (request, reply) => {
-      if (!allowedRoles.includes(request.currentUser!.role)) {
+    app.get(screenPath, async (request, reply) => {
+      const wantsHtml = Boolean(request.headers.accept?.includes('text/html'));
+      const hasBuiltSpa = fs.existsSync(webIndexPath);
+      const authRes = authenticateSession(ctx, request);
+
+      if ('error' in authRes) {
+        if (wantsHtml && hasBuiltSpa) {
+          return reply.type('text/html').send(fs.readFileSync(webIndexPath, 'utf8'));
+        }
+        return reply.status(authRes.statusCode).send({ error: authRes.error });
+      }
+
+      if (!allowedRoles.includes(authRes.user.role)) {
+        if (wantsHtml && hasBuiltSpa) {
+          return reply.status(403).type('text/html').send(fs.readFileSync(webIndexPath, 'utf8'));
+        }
         return reply.status(403).send({ error: 'Not available for your role' });
+      }
+
+      if (wantsHtml && hasBuiltSpa) {
+        return reply.type('text/html').send(fs.readFileSync(webIndexPath, 'utf8'));
       }
       return { screen: screenPath, allowed: true };
     });

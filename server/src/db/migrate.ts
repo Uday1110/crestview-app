@@ -2,12 +2,15 @@ import type Database from 'better-sqlite3';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getRepoRoot } from './connection.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export function getMigrationsDir(): string {
-  return path.join(__dirname, 'migrations');
+  const local = path.join(__dirname, 'migrations');
+  if (fs.existsSync(local)) return local;
+  return path.join(getRepoRoot(), 'server', 'src', 'db', 'migrations');
 }
 
 export function runMigrations(db: Database.Database, migrationsDir = getMigrationsDir()): string[] {
