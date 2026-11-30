@@ -146,4 +146,51 @@ describe('Gate checks and extraction adapter', () => {
     expect(isGateStale(2, rev1Checks)).toBe(true);
     expect(areAllGateChecksPassed(2, rev1Checks)).toBe(false);
   });
+
+  it('passes lab-free gate checks for reinsurer-approved waivers while blocking unapproved waivers', () => {
+    const approvedWaiver = evaluateGateChecks({
+      application: {
+        id: 'CV-2026-4106',
+        adverse_disclosure: 0,
+        consent_recorded: 1,
+        revision: 1,
+        triage_tag: 'Waiver Candidate',
+        reinsurer_status: 'Approved',
+      },
+      labValues: [],
+      pdfFixture: null,
+    });
+    expect(approvedWaiver.every((c) => c.passed)).toBe(true);
+
+    // Missing DPDP consent still blocks approved waiver
+    const approvedNoConsent = evaluateGateChecks({
+      application: {
+        id: 'CV-2026-4106',
+        adverse_disclosure: 0,
+        consent_recorded: 0,
+        revision: 1,
+        triage_tag: 'Waiver Candidate',
+        reinsurer_status: 'Approved',
+      },
+      labValues: [],
+      pdfFixture: null,
+    });
+    expect(approvedNoConsent.find((c) => c.check_key === 'dpdp_consent')?.passed).toBe(false);
+
+    // Pending / Not requested lab-free waiver explains reinsurer approval is required
+    const unapprovedWaiver = evaluateGateChecks({
+      application: {
+        id: 'CV-2026-4101',
+        adverse_disclosure: 0,
+        consent_recorded: 1,
+        revision: 1,
+        triage_tag: 'Waiver Candidate',
+        reinsurer_status: 'Not requested',
+      },
+      labValues: [],
+      pdfFixture: null,
+    });
+    expect(unapprovedWaiver.find((c) => c.check_key === 'reinsurer_limits')?.passed).toBe(false);
+    expect(unapprovedWaiver.find((c) => c.check_key === 'citation_complete')?.passed).toBe(false);
+  });
 });

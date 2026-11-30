@@ -569,4 +569,27 @@ describe('Crestview Underwriting Desk API', () => {
     await liveBuilt.app.close();
     liveDb.close();
   });
+
+  it('allows releasing an approved lab-free waiver (CV-2026-4106) while keeping CV-2026-4101 blocked', async () => {
+    const uwCookie = await loginAs('underwriter@crestviewlife.in');
+
+    // CV-2026-4101 (Not requested) cannot be released
+    const blocked4101 = await app.inject({
+      method: 'POST',
+      url: '/api/applications/CV-2026-4101/release',
+      headers: { cookie: uwCookie },
+      payload: { action_type: 'medical_requirement_triage', expected_revision: 1 },
+    });
+    expect(blocked4101.statusCode).toBe(409);
+
+    // CV-2026-4106 (Waiver Candidate + Approved, no lab PDF) passes gate and can be released
+    const release4106 = await app.inject({
+      method: 'POST',
+      url: '/api/applications/CV-2026-4106/release',
+      headers: { cookie: uwCookie },
+      payload: { action_type: 'medical_requirement_triage', expected_revision: 1 },
+    });
+    expect(release4106.statusCode).toBe(200);
+    expect(release4106.json().queueStatus).toBe('Queued for Nightly Policy Batch');
+  });
 });

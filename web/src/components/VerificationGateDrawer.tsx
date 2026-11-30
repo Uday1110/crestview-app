@@ -331,7 +331,11 @@ export function VerificationGateDrawer({
                   </div>
                 ) : (
                   <div className="card">
-                    No diagnostic lab PDF uploaded for this case yet. Extraction applies once a diagnostic lab PDF is received (or refer to reinsurer for waiver review).
+                    {app.triage_tag === 'Waiver Candidate' && app.reinsurer_status === 'Approved'
+                      ? 'Medical tests waived by reinsurer approval — no diagnostic lab PDF required.'
+                      : app.triage_tag === 'Waiver Candidate'
+                        ? 'Waiver Candidate — no diagnostic lab PDF required yet. Use Refer to Reinsurer in Step 3 to request reinsurer waiver approval.'
+                        : 'Awaiting diagnostic lab PDF from clinic. Use Step 2/3 to release a Pre-Approved Clinic Nudge if needed.'}
                   </div>
                 )}
 
@@ -344,6 +348,14 @@ export function VerificationGateDrawer({
                     title={!bundle.pdfFixture ? 'No diagnostic lab PDF received yet' : undefined}
                   >
                     {isBusy ? 'Extracting and verifying' : 'Run Extraction Pass'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={handleReverifyGate}
+                    disabled={isBusy}
+                  >
+                    Re-verify Gate
                   </button>
                   {user.role === 'underwriter' ? (
                     <button

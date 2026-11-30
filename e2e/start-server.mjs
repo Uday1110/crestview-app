@@ -19,6 +19,8 @@ const child = spawn('npm', ['run', 'dev'], {
     PORT: '3002',
     API_PORT: '3002',
     VITE_PORT: '5174',
+    DPIA_STATUS: 'pending',
+    PROVIDER_MODE: 'demo',
     CRESTVIEW_DB_PATH: path.join(dataDir, 'e2e.db'),
   },
 });

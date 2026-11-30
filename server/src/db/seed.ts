@@ -2,9 +2,11 @@ import '../env.js';
 import type Database from 'better-sqlite3';
 import crypto from 'node:crypto';
 import { hashPassword } from '../auth/password.js';
+import { evaluateGateChecks } from '../domain/gate.js';
+import type { ApplicationRecord, LabValueRecord } from '../domain/types.js';
 import { openDatabase } from './connection.js';
 import { runMigrations } from './migrate.js';
-import { writeSyntheticPdfFiles } from './syntheticPdfs.js';
+import { getSyntheticPdfFixture, writeSyntheticPdfFiles } from './syntheticPdfs.js';
 
 export function seedDatabase(db: Database.Database, options?: { now?: Date }): void {
   const existingUsers = db.prepare('SELECT COUNT(*) AS cnt FROM users').get() as { cnt: number };
@@ -216,27 +218,27 @@ export function seedDatabase(db: Database.Database, options?: { now?: Date }): v
       VALUES (?, ?, ?, ?, ?, ?, ?)
     `);
 
-    const seedGates: Array<[string, string, string, number, string, string, number]> = [
-      ['gc-4104-1', 'CV-2026-4104', 'citation_complete', 1, 'All 3 lab values carry page and line citations', isoNow, 1],
-      ['gc-4104-2', 'CV-2026-4104', 'ocr_confidence', 0, 'HbA1c confidence 0.84 (< 0.98) and low scan quality', isoNow, 1],
-      ['gc-4104-3', 'CV-2026-4104', 'disclosure_crosscheck', 0, 'HbA1c 7.1% requires manual cross-check against clean proposal disclosure', isoNow, 1],
-      ['gc-4104-4', 'CV-2026-4104', 'reinsurer_limits', 1, 'All extracted values within reinsurer manual limits', isoNow, 1],
-      ['gc-4104-5', 'CV-2026-4104', 'dpdp_consent', 1, 'DPDP Act 2023 health-data consent recorded', isoNow, 1],
-
-      ['gc-4108-1', 'CV-2026-4108', 'citation_complete', 1, 'All 2 lab values carry page and line citations', isoNow, 1],
-      ['gc-4108-2', 'CV-2026-4108', 'ocr_confidence', 1, 'All lab values >= 0.98 OCR confidence with good scan quality', isoNow, 1],
-      ['gc-4108-3', 'CV-2026-4108', 'disclosure_crosscheck', 1, 'No non-disclosure red flags detected', isoNow, 1],
-      ['gc-4108-4', 'CV-2026-4108', 'reinsurer_limits', 1, 'All extracted values within reinsurer manual limits', isoNow, 1],
-      ['gc-4108-5', 'CV-2026-4108', 'dpdp_consent', 1, 'DPDP Act 2023 health-data consent recorded', isoNow, 1],
-
-      ['gc-4112-1', 'CV-2026-4112', 'citation_complete', 1, 'All 2 lab values carry page and line citations', isoNow, 1],
-      ['gc-4112-2', 'CV-2026-4112', 'ocr_confidence', 1, 'All lab values >= 0.98 OCR confidence with good scan quality', isoNow, 1],
-      ['gc-4112-3', 'CV-2026-4112', 'disclosure_crosscheck', 1, 'No non-disclosure red flags detected', isoNow, 1],
-      ['gc-4112-4', 'CV-2026-4112', 'reinsurer_limits', 1, 'All extracted values within reinsurer manual limits', isoNow, 1],
-      ['gc-4112-5', 'CV-2026-4112', 'dpdp_consent', 1, 'DPDP Act 2023 health-data consent recorded', isoNow, 1],
-    ];
-    for (const g of seedGates) {
-      insertGate.run(...g);
+    const allApps = db.prepare('SELECT * FROM applications ORDER BY id').all() as ApplicationRecord[];
+    for (const appRow of allApps) {
+      const appLabs = db
+        .prepare('SELECT * FROM lab_values WHERE application_id = ? ORDER BY page, line')
+        .all(appRow.id) as LabValueRecord[];
+      const checks = evaluateGateChecks({
+        application: appRow,
+        labValues: appLabs,
+        pdfFixture: getSyntheticPdfFixture(appRow.id),
+      });
+      checks.forEach((chk, idx) => {
+        insertGate.run(
+          `gc-${appRow.id}-${idx + 1}`,
+          appRow.id,
+          chk.check_key,
+          chk.passed ? 1 : 0,
+          chk.detail,
+          isoNow,
+          appRow.revision,
+        );
+      });
     }
 
     const insertWorkflow = db.prepare(`
