@@ -18,6 +18,31 @@ interface AskResponse {
   safetyNote: string;
 }
 
+function DeskAssistantIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      style={{ flexShrink: 0 }}
+    >
+      {/* Underwriting shield with clinical verification sparkle */}
+      <path
+        d="M12 2.5L4.5 5.6V11.4C4.5 16.2 7.7 20.5 12 21.8C16.3 20.5 19.5 16.2 19.5 11.4V5.6L12 2.5Z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12 7.2L13.1 10.1L16 11.2L13.1 12.3L12 15.2L10.9 12.3L8 11.2L10.9 10.1L12 7.2Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
 export function DeskAssistantWidget({ user }: { user: SafeUser }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
@@ -101,10 +126,15 @@ export function DeskAssistantWidget({ user }: { user: SafeUser }) {
       {open && (
         <section className="assistant-panel" aria-label="Desk Assistant">
           <div className="assistant-header">
-            <div>
-              <div style={{ fontWeight: 700, fontSize: 'var(--text-sm)' }}>Desk Assistant</div>
-              <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
-                {activeApplicationId ? `Context: ${activeApplicationId}` : `Screen: ${location.pathname}`}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <span className="assistant-header-badge">
+                <DeskAssistantIcon size={16} />
+              </span>
+              <div>
+                <div className="assistant-title">Desk Assistant</div>
+                <div className="assistant-context">
+                  {activeApplicationId ? `Context: ${activeApplicationId}` : `Screen: ${location.pathname}`}
+                </div>
               </div>
             </div>
             <div style={{ display: 'flex', gap: '6px' }}>
@@ -130,8 +160,8 @@ export function DeskAssistantWidget({ user }: { user: SafeUser }) {
             </div>
           </div>
 
-          <div className="locked-note" style={{ borderRadius: 0, borderLeft: 0, borderRight: 0 }}>
-            🔒 Assistive use only. A qualified human underwriter makes every policy decision.
+          <div className="locked-note" style={{ borderRadius: 0, borderTop: 0, borderRight: 0 }}>
+            Assistive use only. A qualified human underwriter makes every policy decision.
           </div>
 
           <div className="assistant-messages">
@@ -141,11 +171,7 @@ export function DeskAssistantWidget({ user }: { user: SafeUser }) {
                 className={m.role === 'user' ? 'assistant-msg-user' : 'assistant-msg-bot'}
               >
                 <div style={{ whiteSpace: 'pre-wrap' }}>{m.text}</div>
-                {m.meta && (
-                  <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                    {m.meta}
-                  </div>
-                )}
+                {m.meta && <div className="assistant-msg-meta">{m.meta}</div>}
               </div>
             ))}
             {sending && (
@@ -196,8 +222,12 @@ export function DeskAssistantWidget({ user }: { user: SafeUser }) {
         className="btn btn-primary assistant-fab"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
+        aria-label={open ? 'Hide Assistant' : 'Desk Assistant'}
       >
-        {open ? 'Hide Assistant' : 'Desk Assistant'}
+        <span className="assistant-fab-icon">
+          <DeskAssistantIcon size={18} />
+        </span>
+        <span>{open ? 'Hide Assistant' : 'Desk Assistant'}</span>
       </button>
     </div>
   );

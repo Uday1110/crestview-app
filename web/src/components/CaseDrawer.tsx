@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { apiFetch, type SafeUser } from '../api/client';
+import { useFocusTrap } from '../utils/useFocusTrap';
 import { VerificationGateDrawer } from './VerificationGateDrawer';
 
 export interface ApplicationBundle {
@@ -94,6 +95,7 @@ export function CaseDrawer({
 }) {
   const [openGate, setOpenGate] = useState(false);
   const queryClient = useQueryClient();
+  const panelRef = useFocusTrap<HTMLDivElement>();
 
   const query = useQuery({
     queryKey: ['application', applicationId],
@@ -103,9 +105,9 @@ export function CaseDrawer({
   if (query.isLoading) {
     return (
       <div className="drawer-backdrop" role="dialog" aria-modal="true" aria-label="Case Drawer">
-        <div className="drawer-panel">
+        <div className="drawer-panel" ref={panelRef}>
           <div className="drawer-header">
-            <strong>Loading {applicationId}...</strong>
+            <h2 className="drawer-title-mono">Loading {applicationId}...</h2>
             <button type="button" className="btn btn-sm" onClick={onClose}>
               Close
             </button>
@@ -118,9 +120,9 @@ export function CaseDrawer({
   if (query.isError || !query.data) {
     return (
       <div className="drawer-backdrop" role="dialog" aria-modal="true" aria-label="Case Drawer">
-        <div className="drawer-panel">
+        <div className="drawer-panel" ref={panelRef}>
           <div className="drawer-header">
-            <strong>{applicationId}</strong>
+            <h2 className="drawer-title-mono">{applicationId}</h2>
             <button type="button" className="btn btn-sm" onClick={onClose}>
               Close
             </button>
@@ -160,19 +162,20 @@ export function CaseDrawer({
 
   return (
     <div className="drawer-backdrop" role="dialog" aria-modal="true" aria-label={`Case Drawer ${app.id}`}>
-      <div className="drawer-panel">
+      <div className="drawer-panel" ref={panelRef}>
         <div className="drawer-header">
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <h2 style={{ margin: 0, fontSize: 'var(--text-lg)' }}>{app.id}</h2>
+            <div className="eyebrow">Case file</div>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap', marginTop: '4px' }}>
+              <h2 className="drawer-title-mono">{app.id}</h2>
               <span className="badge badge-info">{app.stage}</span>
               <span className={`badge ${app.triage_tag === 'Waiver Candidate' ? 'badge-success' : 'badge-info'}`}>
                 {app.triage_tag}
               </span>
             </div>
-            <div style={{ fontWeight: 600, marginTop: '4px' }}>{app.masked_name}</div>
-            <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', marginTop: '2px' }}>
-              Age {app.age} · {app.channel} · ₹{app.sum_assured_lakh} Lakhs · Rule {app.rule_version} · Owner: <strong>{app.owner_team}</strong>
+            <div className="app-card-name" style={{ marginTop: '6px' }}>{app.masked_name}</div>
+            <div className="drawer-subline">
+              Age {app.age} · {app.channel} · ₹{app.sum_assured_lakh} Lakhs · Rule {app.rule_version} · Owner: {app.owner_team}
             </div>
           </div>
           <button type="button" className="btn btn-sm" onClick={onClose}>
@@ -181,37 +184,37 @@ export function CaseDrawer({
         </div>
 
         <div className="drawer-body">
-          <div className="locked-note" style={{ marginBottom: '14px' }}>
-            🔒 {bundle.assistiveNote}
+          <div className="locked-note" style={{ marginBottom: '20px' }}>
+            {bundle.assistiveNote}
           </div>
 
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '14px' }}>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '24px' }}>
             <span className={`badge ${app.reinsurer_status === 'Approved' ? 'badge-success' : 'badge-warning'}`}>
               Reinsurer Status: {app.reinsurer_status}
             </span>
-            <span className="badge">Revision: {app.revision}</span>
+            <span className="badge badge-mono">Revision: {app.revision}</span>
             {app.reschedule_risk === 1 && <span className="badge badge-warning">Reschedule Risk</span>}
           </div>
 
-          <section style={{ marginBottom: '18px' }}>
-            <h3 style={{ fontSize: 'var(--text-md)', marginBottom: '6px' }}>
-              Seven Triage Checks ({bundle.triage.classification})
-            </h3>
-            <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', marginBottom: '10px' }}>
-              {bundle.triage.reason}
+          <section className="section-block">
+            <div className="section-head">
+              <span className="section-index">01</span>
+              <h3 className="section-title">Seven Triage Checks ({bundle.triage.classification})</h3>
+              <span className="section-rule" />
             </div>
-            <div style={{ display: 'grid', gap: '6px' }}>
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', margin: '0 0 12px' }}>
+              {bundle.triage.reason}
+            </p>
+            <div className="data-list">
               {bundle.triage.checks.map((chk) => (
-                <div key={chk.key} className="card" style={{ padding: '8px 12px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>
-                      {chk.passed ? '✓' : '✕'} {chk.label}
-                    </span>
+                <div key={chk.key}>
+                  <div className="check-row">
+                    <span className="check-label">{chk.label}</span>
                     <span className={`badge ${chk.passed ? 'badge-success' : 'badge-error'}`}>
                       {chk.passed ? 'Pass' : 'Fail'}
                     </span>
                   </div>
-                  <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                  <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', marginTop: '4px' }}>
                     {chk.reason}
                   </div>
                 </div>
@@ -219,21 +222,22 @@ export function CaseDrawer({
             </div>
           </section>
 
-          <section>
-            <h3 style={{ fontSize: 'var(--text-md)', marginBottom: '8px' }}>Evidence Ledger</h3>
-
-            <div style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Verified / Received
+          <section className="section-block">
+            <div className="section-head">
+              <span className="section-index">02</span>
+              <h3 className="section-title">Evidence Ledger</h3>
+              <span className="section-rule" />
             </div>
-            <div style={{ display: 'grid', gap: '6px', marginBottom: '12px' }}>
+
+            <div className="eyebrow" style={{ marginBottom: '2px' }}>Verified / Received</div>
+            <div className="data-list" style={{ marginBottom: '20px' }}>
               {verifiedOrReceivedDocs.map((doc) => (
-                <div key={doc.id} className="card" style={{ padding: '8px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div key={doc.id} className="check-row">
                   <div>
-                    <div style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>
-                      {doc.locked ? '🔒 ' : ''}{doc.kind}
-                    </div>
-                    <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
+                    <div className="check-label">{doc.kind}</div>
+                    <div className="detail-line" style={{ marginTop: '2px' }}>
                       {doc.source_pdf_name}
+                      {doc.locked ? ' · Locked' : ''}
                     </div>
                   </div>
                   <span className={`badge ${doc.status === 'verified' ? 'badge-success' : 'badge-info'}`}>
@@ -245,13 +249,14 @@ export function CaseDrawer({
               {bundle.labValues
                 .filter((l) => l.status === 'unverified')
                 .map((lab) => (
-                  <div key={lab.id} className="card" style={{ padding: '8px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div key={lab.id} className="check-row">
                     <div>
-                      <div style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>
+                      <div className="check-label">
                         {lab.name} Value ({lab.value} {lab.unit})
+                        <span className="cite-tag">P{lab.page}-L{lab.line}</span>
                       </div>
-                      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
-                        Page {lab.page}, Line {lab.line} · Confidence {lab.confidence.toFixed(2)}
+                      <div className="detail-line" style={{ marginTop: '2px' }}>
+                        Confidence {lab.confidence.toFixed(2)}
                       </div>
                     </div>
                     <span className="badge badge-warning">Flagged for review</span>
@@ -259,16 +264,14 @@ export function CaseDrawer({
                 ))}
             </div>
 
-            <div style={{ fontSize: 'var(--text-xs)', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Pending
-            </div>
+            <div className="eyebrow" style={{ marginBottom: '2px' }}>Pending</div>
             {pendingDocs.length === 0 ? (
-              <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>No pending items.</div>
+              <div className="empty-state empty-state-inline">No pending items.</div>
             ) : (
-              <div style={{ display: 'grid', gap: '6px' }}>
+              <div className="data-list">
                 {pendingDocs.map((doc) => (
-                  <div key={doc.id} className="card" style={{ padding: '8px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>{doc.kind}</span>
+                  <div key={doc.id} className="check-row">
+                    <span className="check-label">{doc.kind}</span>
                     <span className="badge badge-warning">Pending</span>
                   </div>
                 ))}
@@ -287,11 +290,9 @@ export function CaseDrawer({
               Open Verification Gate
             </button>
           ) : (
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className="action-row">
               <span className="badge badge-info">View only for your role.</span>
-              <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
-                Verification Gate: Not available for your role
-              </span>
+              <span className="disabled-reason">Verification Gate: Not available for your role</span>
             </div>
           )}
           <button type="button" className="btn" onClick={onClose}>

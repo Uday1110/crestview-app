@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ApiError, apiFetch } from '../api/client';
+import { useFocusTrap } from '../utils/useFocusTrap';
 import { formatIST } from '../utils/time';
 
 interface SystemHealthResponse {
@@ -38,7 +39,7 @@ export function HealthDeskPage() {
     queryFn: () => apiFetch<SystemHealthResponse>('/api/system-health'),
   });
 
-  if (query.isLoading) return <div className="card">Loading system health...</div>;
+  if (query.isLoading) return <div className="empty-state">Loading system health...</div>;
   if (query.isError) {
     return (
       <div className="inline-alert inline-alert-error" role="alert">
@@ -73,9 +74,11 @@ export function HealthDeskPage() {
   }
 
   return (
-    <div style={{ display: 'grid', gap: '16px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-        <h2 style={{ margin: 0, fontSize: 'var(--text-lg)' }}>Health Desk</h2>
+    <div>
+      <div className="section-head">
+        <span className="section-index">01</span>
+        <h2 className="section-title">Health Desk</h2>
+        <span className="section-rule" />
         <button
           type="button"
           className={`btn ${data.outageSimulated ? 'btn-primary' : 'btn-danger'}`}
@@ -97,54 +100,72 @@ export function HealthDeskPage() {
           const statusLabel = comp.status.charAt(0).toUpperCase() + comp.status.slice(1);
           return (
             <div key={comp.id} className="card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                <strong>{comp.component}</strong>
-                <span className={`badge ${getHealthBadge(comp.status)}`}>{statusLabel}</span>
+              <div className="metric-title">Component</div>
+              <div
+                className="metric-value"
+                style={{ fontSize: 'var(--text-lg)', marginTop: 'var(--space-1)' }}
+              >
+                {comp.component}
               </div>
-
-              {isGateway && (
-                <div style={{ marginTop: '10px' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '12px' }}>
+                <span className={`badge ${getHealthBadge(comp.status)}`}>{statusLabel}</span>
+                {isGateway && (
                   <span className={`badge ${data.dpiaStatus === 'approved' ? 'badge-success' : 'badge-warning'}`}>
                     {data.gatewayStatusLabel}
                   </span>
-                </div>
-              )}
-
-              <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginTop: '10px' }}>
-                Updated: {formatIST(comp.updated_at)}
+                )}
               </div>
+              <div className="detail-line">Updated: {formatIST(comp.updated_at)}</div>
             </div>
           );
         })}
       </div>
 
       {confirmOpen && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Confirm Outage Simulation">
-          <div className="modal-dialog">
-            <h3 style={{ marginTop: 0 }}>
-              {pendingEnabled ? 'Confirm Endpoint Outage Simulation' : 'Clear Endpoint Outage Simulation'}
-            </h3>
-            <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)' }}>
-              {pendingEnabled
-                ? 'Enabling outage simulation marks the In-Region Private AI Gateway Unavailable and displays "Fallback to manual PDF queue" across every workspace screen.'
-                : 'Clearing outage simulation restores the In-Region Private AI Gateway card to Healthy.'}
-            </p>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '16px' }}>
-              <button type="button" className="btn" onClick={() => setConfirmOpen(false)}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger"
-                disabled={submitting}
-                onClick={handleConfirmToggle}
-              >
-                {submitting ? 'Applying...' : 'Confirm'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <OutageConfirmDialog
+          pendingEnabled={pendingEnabled}
+          submitting={submitting}
+          onCancel={() => setConfirmOpen(false)}
+          onConfirm={handleConfirmToggle}
+        />
       )}
+    </div>
+  );
+}
+
+function OutageConfirmDialog({
+  pendingEnabled,
+  submitting,
+  onCancel,
+  onConfirm,
+}: {
+  pendingEnabled: boolean;
+  submitting: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const dialogRef = useFocusTrap<HTMLDivElement>();
+
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Confirm Outage Simulation">
+      <div className="modal-dialog" ref={dialogRef}>
+        <h3 style={{ marginTop: 0 }}>
+          {pendingEnabled ? 'Confirm Endpoint Outage Simulation' : 'Clear Endpoint Outage Simulation'}
+        </h3>
+        <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)' }}>
+          {pendingEnabled
+            ? 'Enabling outage simulation marks the In-Region Private AI Gateway Unavailable and displays "Fallback to manual PDF queue" across every workspace screen.'
+            : 'Clearing outage simulation restores the In-Region Private AI Gateway card to Healthy.'}
+        </p>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '20px' }}>
+          <button type="button" className="btn" onClick={onCancel}>
+            Cancel
+          </button>
+          <button type="button" className="btn btn-danger" disabled={submitting} onClick={onConfirm}>
+            {submitting ? 'Applying...' : 'Confirm'}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

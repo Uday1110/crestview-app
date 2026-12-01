@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { apiFetch, type ConfigStatus, type Role, type SafeUser } from '../api/client';
 import { formatIST } from '../utils/time';
+import { useThemePreference } from '../utils/theme';
 import { DeskAssistantWidget } from './DeskAssistantWidget';
 
 interface NavTab {
@@ -22,6 +23,7 @@ export const ROLE_TABS: readonly NavTab[] = [
 export function Layout({ user }: { user: SafeUser }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { resolved, toggle } = useThemePreference();
 
   const statusQuery = useQuery({
     queryKey: ['config-status'],
@@ -44,19 +46,14 @@ export function Layout({ user }: { user: SafeUser }) {
   }
 
   const status = statusQuery.data;
+  const dpiaApproved = status?.dpiaStatus === 'approved';
 
   return (
     <div className="app-shell">
       <header className="topbar">
         <div className="topbar-brand">
-          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-            <rect width="24" height="24" rx="6" fill="#1e40af" />
-            <path d="M6 12l4 4 8-8" stroke="#ffffff" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          <div>
-            <div>Crestview Life</div>
-            <div className="topbar-brand-sub">Underwriting Desk</div>
-          </div>
+          <span className="topbar-brand-mark">Crestview Life</span>
+          <span className="topbar-brand-sub">Underwriting Desk</span>
         </div>
 
         <nav className="topbar-nav" aria-label="Primary navigation">
@@ -74,14 +71,22 @@ export function Layout({ user }: { user: SafeUser }) {
         <div className="topbar-user">
           <div className="user-meta">
             <div className="user-name">{user.name}</div>
-            <div>
-              <span style={{ textTransform: 'uppercase', fontWeight: 600 }}>{user.role}</span>
+            <div className="user-meta-line">
+              <span className="user-role">{user.role}</span>
               {' · '}
               {user.channel_hub}
               {' · '}
               <span>{formatIST(status?.serverTimeIso ?? new Date())}</span>
             </div>
           </div>
+          <button
+            type="button"
+            className="theme-toggle"
+            onClick={toggle}
+            aria-label={resolved === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          >
+            {resolved === 'dark' ? 'Light' : 'Dark'}
+          </button>
           <button type="button" className="btn btn-sm" onClick={handleLogout}>
             Sign out
           </button>
@@ -90,24 +95,32 @@ export function Layout({ user }: { user: SafeUser }) {
 
       <div className="status-strip">
         <div className="status-strip-left">
-          <span className="badge badge-info">
+          <span className="status-item">
+            <span className="status-dot status-dot-info" aria-hidden="true" />
             {status?.providerMode ?? 'Offline demo'}
           </span>
-          <span
-            className={`badge ${status?.dpiaStatus === 'approved' ? 'badge-success' : 'badge-warning'}`}
-          >
+          <span className="status-item">
+            <span
+              className={`status-dot ${dpiaApproved ? 'status-dot-success' : 'status-dot-warning'}`}
+              aria-hidden="true"
+            />
             {status?.dpiaBadge ?? 'DPIA pending'}
           </span>
-          <span>
+          <span className="status-item">
+            <span
+              className={`status-dot ${dpiaApproved ? 'status-dot-success' : 'status-dot-warning'}`}
+              aria-hidden="true"
+            />
             AI Gateway: <strong>{status?.gatewayStatusLabel ?? 'Blocked until DPIA approved'}</strong>
           </span>
           {status?.primaryModel && (
-            <span className="badge">
+            <span className="status-item">
+              <span className="status-dot status-dot-info" aria-hidden="true" />
               Primary: {status.primaryModel} · Fallback: {status.fallbackModel ?? 'gemini-3.5-flash'}
             </span>
           )}
         </div>
-        <div>DPDP Act 2023 · Assistive Triage Only</div>
+        <div className="status-strip-right">DPDP Act 2023 · Assistive Triage Only</div>
       </div>
 
       {status?.outageSimulated && (

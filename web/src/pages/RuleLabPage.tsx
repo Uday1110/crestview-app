@@ -103,7 +103,7 @@ export function RuleLabPage() {
     }));
   }, [query.data]);
 
-  if (query.isLoading) return <div className="card">Loading rule lab...</div>;
+  if (query.isLoading) return <div className="empty-state">Loading rule lab...</div>;
   if (query.isError) {
     return (
       <div className="inline-alert inline-alert-error" role="alert">
@@ -164,53 +164,55 @@ export function RuleLabPage() {
   const versionNumbers = Array.from(new Set((query.data?.versions ?? []).map((v) => v.version)));
 
   return (
-    <div style={{ display: 'grid', gap: '16px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-        <div>
-          <h2 style={{ margin: 0, fontSize: 'var(--text-lg)' }}>Rule Lab</h2>
-          <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)' }}>
-            Reinsurer sign-off is required before any saved version can be activated in production.
-          </div>
-        </div>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          <button
-            type="button"
-            className="btn"
-            disabled={runningBacktest}
-            onClick={handleBacktest}
-          >
-            {runningBacktest ? 'Extracting and verifying' : 'Run back-test set'}
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={!canSave}
-            title={
-              !canSave
-                ? 'Run and pass back-test on current edits; reinsurer sign-off required before production activation'
-                : 'Save version'
-            }
-            onClick={handleSave}
-          >
-            {saving ? 'Saving...' : 'Save version'}
-          </button>
-        </div>
+    <div>
+      <div className="section-head">
+        <span className="section-index">01</span>
+        <h2 className="section-title">Rule Lab</h2>
+        <span className="section-rule" />
+      </div>
+
+      <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', margin: '0 0 16px' }}>
+        Reinsurer sign-off is required before any saved version can be activated in production.
+      </p>
+
+      <div className="action-row" style={{ marginBottom: '20px' }}>
+        <button
+          type="button"
+          className="btn"
+          disabled={runningBacktest}
+          onClick={handleBacktest}
+        >
+          {runningBacktest ? 'Extracting and verifying' : 'Run back-test set'}
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={!canSave}
+          onClick={handleSave}
+        >
+          {saving ? 'Saving...' : 'Save version'}
+        </button>
+        {!canSave && (
+          <span className="disabled-reason">
+            Run and pass back-test on current edits; reinsurer sign-off required before production activation
+          </span>
+        )}
       </div>
 
       {!canSave && (
-        <div className="inline-alert inline-alert-info" style={{ marginBottom: 0 }}>
+        <div className="inline-alert inline-alert-info">
           Save version is disabled until a back-test passes on the exact current configuration without increasing early non-disclosure risk. Reinsurer sign-off is required before production activation.
         </div>
       )}
 
       {error && (
-        <div className="inline-alert inline-alert-error" role="alert" style={{ marginBottom: 0 }}>
+        <div className="inline-alert inline-alert-error" role="alert">
           {error}
         </div>
       )}
 
       {saveMessage && (
-        <div className="inline-alert inline-alert-success" role="status" style={{ marginBottom: 0 }}>
+        <div className="inline-alert inline-alert-success" role="status">
           {saveMessage}
         </div>
       )}
@@ -218,109 +220,114 @@ export function RuleLabPage() {
       {lastBacktest && (
         <div
           className={`inline-alert ${lastBacktest.passed ? 'inline-alert-success' : 'inline-alert-error'}`}
-          style={{ marginBottom: 0 }}
         >
           <strong>{lastBacktest.passed ? 'Back-test PASS' : 'Back-test FAIL'}</strong> ({lastBacktest.totalCases} synthetic cases · {formatIST(lastBacktest.createdAt)}):{' '}
           {lastBacktest.summary}
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '240px 1fr', gap: '16px', alignItems: 'start' }}>
-        <aside className="card">
-          <h3 style={{ marginTop: 0, fontSize: 'var(--text-sm)' }}>Version History</h3>
-          <div style={{ display: 'grid', gap: '8px' }}>
-            {versionNumbers.map((ver) => {
-              const sample = query.data!.versions.find((v) => v.version === ver)!;
-              return (
-                <div
-                  key={ver}
-                  style={{
-                    padding: '8px',
-                    borderRadius: 'var(--radius-md)',
-                    border: '1px solid var(--border-subtle)',
-                    background: 'var(--bg-subtle)',
-                    fontSize: 'var(--text-xs)',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <strong>Version v{ver}</strong>
-                    <span className={`badge ${sample.reinsurer_signoff ? 'badge-success' : 'badge-warning'}`}>
-                      {sample.reinsurer_signoff ? 'Signed off' : 'Pending sign-off'}
-                    </span>
-                  </div>
-                  <div style={{ color: 'var(--text-muted)', marginTop: '4px' }}>
-                    {formatIST(sample.created_at)}
-                  </div>
-                </div>
-              );
-            })}
+      <div className="rule-lab-layout">
+        <aside>
+          <div className="section-head">
+            <span className="section-index">02</span>
+            <h3 className="section-title" style={{ fontSize: 'var(--text-md)' }}>
+              Version History
+            </h3>
+            <span className="section-rule" />
           </div>
+          {versionNumbers.length === 0 ? (
+            <div className="empty-state empty-state-inline">No rule versions saved yet.</div>
+          ) : (
+            <div>
+              {versionNumbers.map((ver) => {
+                const sample = query.data!.versions.find((v) => v.version === ver)!;
+                return (
+                  <div key={ver} className="version-row">
+                    <div className="check-row">
+                      <span className="cell-id">Version v{ver}</span>
+                      <span className={`badge ${sample.reinsurer_signoff ? 'badge-success' : 'badge-warning'}`}>
+                        {sample.reinsurer_signoff ? 'Signed off' : 'Pending sign-off'}
+                      </span>
+                    </div>
+                    <div className="detail-line">{formatIST(sample.created_at)}</div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </aside>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px' }}>
-          {(Object.keys(RULE_SET_LABELS) as RuleSet[]).map((key) => (
-            <div key={key} className="card">
-              <label htmlFor={`rule-${key}`} style={{ display: 'block', fontWeight: 700, fontSize: 'var(--text-sm)', marginBottom: '8px' }}>
-                {RULE_SET_LABELS[key]}
-              </label>
-              {key === 'extraction_prompts' && (
-                <div style={{ marginBottom: '8px' }}>
-                  <label
-                    htmlFor="prompt-tone-select"
-                    style={{ display: 'block', fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', marginBottom: '4px' }}
-                  >
-                    Prompt Tone Preset (applies to primary &amp; fallback Gemini models)
-                  </label>
-                  <select
-                    id="prompt-tone-select"
-                    className="select"
-                    value={(() => {
-                      try {
-                        const parsed = JSON.parse(candidates.extraction_prompts) as { promptTone?: string };
-                        return parsed.promptTone ?? 'strict-clinical-citation';
-                      } catch {
-                        return 'strict-clinical-citation';
-                      }
-                    })()}
-                    onChange={(e) => {
-                      const tone = e.target.value;
-                      const preset = PROMPT_TONE_PRESETS[tone];
-                      if (!preset) return;
-                      try {
-                        const curr = JSON.parse(candidates.extraction_prompts) as Record<string, unknown>;
-                        const updated = {
-                          ...curr,
-                          promptTone: tone,
-                          systemPrompt: preset.systemPrompt,
-                          temperature: preset.temperature,
-                        };
-                        setCandidates((prev) => ({
-                          ...prev,
-                          extraction_prompts: JSON.stringify(updated, null, 2),
-                        }));
-                      } catch {
-                        // Leave raw editor untouched if user has invalid JSON in progress
-                      }
-                    }}
-                  >
-                    {Object.entries(PROMPT_TONE_PRESETS).map(([toneKey, preset]) => (
-                      <option key={toneKey} value={toneKey}>
-                        {preset.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-              <textarea
-                id={`rule-${key}`}
-                className="textarea"
-                rows={10}
-                style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-xs)' }}
-                value={candidates[key]}
-                onChange={(e) => setCandidates((prev) => ({ ...prev, [key]: e.target.value }))}
-              />
-            </div>
-          ))}
+        <div>
+          <div className="section-head">
+            <span className="section-index">03</span>
+            <h3 className="section-title" style={{ fontSize: 'var(--text-md)' }}>
+              Candidate Rule Sets
+            </h3>
+            <span className="section-rule" />
+          </div>
+
+          <div className="rule-editor-grid">
+            {(Object.keys(RULE_SET_LABELS) as RuleSet[]).map((key) => (
+              <div key={key} className="card">
+                <label htmlFor={`rule-${key}`} className="field-label">
+                  {RULE_SET_LABELS[key]}
+                </label>
+                {key === 'extraction_prompts' && (
+                  <div style={{ marginBottom: '12px' }}>
+                    <label htmlFor="prompt-tone-select" className="field-label">
+                      Prompt Tone Preset (applies to primary &amp; fallback Gemini models)
+                    </label>
+                    <select
+                      id="prompt-tone-select"
+                      className="select"
+                      value={(() => {
+                        try {
+                          const parsed = JSON.parse(candidates.extraction_prompts) as { promptTone?: string };
+                          return parsed.promptTone ?? 'strict-clinical-citation';
+                        } catch {
+                          return 'strict-clinical-citation';
+                        }
+                      })()}
+                      onChange={(e) => {
+                        const tone = e.target.value;
+                        const preset = PROMPT_TONE_PRESETS[tone];
+                        if (!preset) return;
+                        try {
+                          const curr = JSON.parse(candidates.extraction_prompts) as Record<string, unknown>;
+                          const updated = {
+                            ...curr,
+                            promptTone: tone,
+                            systemPrompt: preset.systemPrompt,
+                            temperature: preset.temperature,
+                          };
+                          setCandidates((prev) => ({
+                            ...prev,
+                            extraction_prompts: JSON.stringify(updated, null, 2),
+                          }));
+                        } catch {
+                          // Leave raw editor untouched if user has invalid JSON in progress
+                        }
+                      }}
+                    >
+                      {Object.entries(PROMPT_TONE_PRESETS).map(([toneKey, preset]) => (
+                        <option key={toneKey} value={toneKey}>
+                          {preset.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                <textarea
+                  id={`rule-${key}`}
+                  className="textarea mono"
+                  rows={10}
+                  style={{ fontSize: 'var(--text-2xs)', lineHeight: 1.6 }}
+                  value={candidates[key]}
+                  onChange={(e) => setCandidates((prev) => ({ ...prev, [key]: e.target.value }))}
+                />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>

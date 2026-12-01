@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ApiError, apiFetch } from '../api/client';
+import { useFocusTrap } from '../utils/useFocusTrap';
 
 interface OverrideCodeResponse {
   id: string;
@@ -25,6 +26,7 @@ export function OverrideDialog({
   const [generated, setGenerated] = useState<OverrideCodeResponse | null>(null);
   const [secondsLeft, setSecondsLeft] = useState<number>(0);
   const [copied, setCopied] = useState(false);
+  const dialogRef = useFocusTrap<HTMLDivElement>();
 
   useEffect(() => {
     if (!generated) return;
@@ -75,8 +77,8 @@ export function OverrideDialog({
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Underwriter Override Dialog">
-      <div className="modal-dialog">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div className="modal-dialog" ref={dialogRef}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
           <h3 style={{ margin: 0 }}>Underwriter Override &amp; Audit Token</h3>
           <button type="button" className="btn btn-sm" onClick={onClose}>
             Close
@@ -99,11 +101,9 @@ export function OverrideDialog({
             {loading ? 'Extracting and verifying...' : 'Generate audit code'}
           </button>
         ) : (
-          <div className="card" style={{ background: 'var(--bg-subtle)', marginTop: '12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-              <code style={{ fontSize: '1.15rem', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
-                {generated.code}
-              </code>
+          <div className="card" style={{ background: 'var(--bg-subtle)', marginTop: '16px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              <code className="override-code">{generated.code}</code>
               {expired ? (
                 <span className="badge badge-error">
                   {invalidatedByRevision ? 'Invalidated by revision change' : 'Code expired'}
@@ -113,7 +113,7 @@ export function OverrideDialog({
               )}
             </div>
 
-            <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginTop: '8px' }}>
+            <div className="detail-line">
               Bound to {generated.applicationId} · Revision {generated.revision} · Digest {generated.contentDigest.slice(0, 12)}…
             </div>
 
