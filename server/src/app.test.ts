@@ -592,4 +592,34 @@ describe('Crestview Underwriting Desk API', () => {
     expect(release4106.statusCode).toBe(200);
     expect(release4106.json().queueStatus).toBe('Queued for Nightly Policy Batch');
   });
+
+  it('requires auth for Desk Assistant and audits contextual responses', async () => {
+    const unauth = await app.inject({
+      method: 'POST',
+      url: '/api/assistant/ask',
+      payload: { question: 'What should I do?' },
+    });
+    expect(unauth.statusCode).toBe(401);
+
+    const uwCookie = await loginAs('underwriter@crestviewlife.in');
+    const askRes = await app.inject({
+      method: 'POST',
+      url: '/api/assistant/ask',
+      headers: { cookie: uwCookie },
+      payload: {
+        question: 'Why is this case blocked?',
+        currentRoute: '/triage-board',
+        applicationId: 'CV-2026-4104',
+      },
+    });
+    expect(askRes.statusCode).toBe(200);
+    expect(askRes.json().mode).toBe('offline');
+    expect(askRes.json().answer).toContain('CV-2026-4104');
+    expect(askRes.json().answer).toContain('HbA1c');
+
+    const auditRow = db
+      .prepare("SELECT * FROM audit_events WHERE action = 'ASSISTANT_QUERY' AND entity_id = 'CV-2026-4104'")
+      .get();
+    expect(auditRow).toBeDefined();
+  });
 });

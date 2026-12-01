@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { apiFetch, type SafeUser } from '../api/client';
 import { CaseDrawer } from '../components/CaseDrawer';
+import { useAssistantContext } from '../context/AssistantContext';
 
 export interface TriageBoardApp {
   id: string;
@@ -62,6 +63,12 @@ export function TriageBoardPage({ user }: { user: SafeUser }) {
   const [channel, setChannel] = useState<(typeof CHANNELS)[number]>('All');
   const [search, setSearch] = useState('');
   const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
+  const { setActiveApplicationId } = useAssistantContext();
+
+  useEffect(() => {
+    setActiveApplicationId(selectedAppId);
+    return () => setActiveApplicationId(null);
+  }, [selectedAppId, setActiveApplicationId]);
 
   const query = useQuery({
     queryKey: ['applications', channel, search],

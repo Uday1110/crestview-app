@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { apiFetch, type ConfigStatus, type Role, type SafeUser } from '../api/client';
 import { formatIST } from '../utils/time';
+import { DeskAssistantWidget } from './DeskAssistantWidget';
 
 interface NavTab {
   path: string;
@@ -119,6 +120,8 @@ export function Layout({ user }: { user: SafeUser }) {
       <main className="main-content">
         <Outlet />
       </main>
+
+      <DeskAssistantWidget user={user} />
     </div>
   );
 }

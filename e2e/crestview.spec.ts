@@ -27,6 +27,16 @@ test.describe('Crestview Underwriting Desk E2E', () => {
       drawer.getByText('Assistive use only. A qualified human underwriter makes every policy decision.'),
     ).toBeVisible();
 
+    // Desk Assistant helps with the open case
+    await page.getByRole('button', { name: 'Desk Assistant' }).click();
+    const assistant = page.getByRole('region', { name: 'Desk Assistant' });
+    await expect(assistant).toBeVisible();
+    await expect(assistant.getByText('Context: CV-2026-4104')).toBeVisible();
+    await assistant.getByLabel('Ask Desk Assistant').fill('Why is this blocked?');
+    await assistant.getByRole('button', { name: 'Ask' }).click();
+    await expect(assistant.getByText(/HbA1c.*Page 1, Line 7/)).toBeVisible();
+    await assistant.getByRole('button', { name: 'Close' }).click();
+
     // Open Verification Gate
     await drawer.getByRole('button', { name: 'Open Verification Gate' }).click();
     const gate = page.getByRole('dialog', { name: 'Verification & Action Gate' });

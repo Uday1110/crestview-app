@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ApiError, apiFetch, type Role, type SafeUser } from './api/client';
 import { Layout } from './components/Layout';
+import { AssistantProvider } from './context/AssistantContext';
 import { ActionQueuePage } from './pages/ActionQueuePage';
 import { AuditLedgerPage } from './pages/AuditLedgerPage';
 import { CostLensPage } from './pages/CostLensPage';
@@ -148,9 +149,11 @@ function AuthenticatedApp() {
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <AuthenticatedApp />
-      </BrowserRouter>
+      <AssistantProvider>
+        <BrowserRouter>
+          <AuthenticatedApp />
+        </BrowserRouter>
+      </AssistantProvider>
     </QueryClientProvider>
   );
 }

@@ -10,6 +10,7 @@ import { runMigrations } from './db/migrate.js';
 import { seedDatabase } from './db/seed.js';
 import { GoogleGenAiInvoker, type GeminiInvoker } from './domain/geminiAdapter.js';
 import { registerApplicationRoutes } from './routes/applications.js';
+import { registerAssistantRoutes } from './routes/assistant.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerOperationsAndAdminRoutes } from './routes/operations.js';
 
@@ -68,6 +69,7 @@ export function buildApp(options: BuildAppOptions = {}): {
 
   registerAuthRoutes(app, ctx);
   registerApplicationRoutes(app, ctx);
+  registerAssistantRoutes(app, ctx);
   registerOperationsAndAdminRoutes(app, ctx);
 
   const webDistDir = path.join(getRepoRoot(), 'web', 'dist');
