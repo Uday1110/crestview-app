@@ -155,3 +155,79 @@ test.describe('responsive constraints', () => {
     }
   });
 });
+
+test.describe('Desk Assistant does not cover other controls', () => {
+  test.use({ colorScheme: 'light', viewport: { width: 1440, height: 900 } });
+
+  test('clears drawer and gate footer actions, stays reachable, yields to dialogs', async ({
+    page,
+  }) => {
+    // Collects every interactive element whose box the floating control covers.
+    const overlappedControls = () =>
+      page.evaluate(() => {
+        const fab = document.querySelector('.assistant-fab');
+        if (!fab) return ['assistant control missing'];
+        const f = fab.getBoundingClientRect();
+        const hits: string[] = [];
+        document.querySelectorAll('button, a, input, select, textarea').forEach((el) => {
+          if (el === fab || fab.contains(el)) return;
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) return;
+          // Anything behind the drawer backdrop is already inert; ignore it.
+          if (el.closest('.main-content') && document.querySelector('.drawer-backdrop')) return;
+          if (r.left < f.right && r.right > f.left && r.top < f.bottom && r.bottom > f.top) {
+            hits.push(`${el.tagName}.${(el as HTMLElement).className || '-'}`);
+          }
+        });
+        return hits;
+      });
+
+    await page.goto('/login');
+    await page.getByLabel('Work Email').fill('underwriter@crestviewlife.in');
+    await page.getByLabel('Password').fill(DEMO_PASSWORD);
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page).toHaveURL(/\/triage-board/);
+
+    await page.getByRole('button', { name: /CV-2026-4104/ }).click();
+    const drawer = page.getByRole('dialog', { name: /Case Drawer CV-2026-4104/i });
+    await expect(drawer).toBeVisible();
+    expect(await overlappedControls(), 'Case Drawer footer actions are covered').toEqual([]);
+
+    // It must stay reachable over the drawer: it answers about the open case.
+    await page.getByRole('button', { name: 'Desk Assistant' }).click();
+    const assistant = page.getByRole('region', { name: 'Desk Assistant' });
+    await expect(assistant).toBeVisible();
+    await expect(assistant.getByText('Context: CV-2026-4104')).toBeVisible();
+    await assistant.getByRole('button', { name: 'Close' }).click();
+
+    await drawer.getByRole('button', { name: 'Open Verification Gate' }).click();
+    const gate = page.getByRole('dialog', { name: 'Verification & Action Gate' });
+    await expect(gate).toBeVisible();
+    expect(await overlappedControls(), 'Gate footer actions are covered').toEqual([]);
+
+    await gate.getByRole('button', { name: '3. Release' }).click();
+    await gate.getByRole('button', { name: 'Previous Step' }).click();
+    await expect(gate.getByRole('button', { name: 'Next Step' })).toBeVisible();
+
+    // A blocking dialog outranks it: either no overlap, or the dialog is on top.
+    await gate.getByRole('button', { name: '3. Release' }).click();
+    await gate.getByRole('button', { name: 'Refer to Reinsurer' }).click();
+    await expect(page.getByRole('dialog', { name: 'Refer to Reinsurer' })).toBeVisible();
+    const stacking = await page.evaluate(() => {
+      const fab = document.querySelector('.assistant-fab');
+      const dialog = document.querySelector('[aria-label="Refer to Reinsurer"] .modal-dialog');
+      if (!fab || !dialog) return 'missing';
+      const f = fab.getBoundingClientRect();
+      const d = dialog.getBoundingClientRect();
+      if (!(d.left < f.right && d.right > f.left && d.top < f.bottom && d.bottom > f.top)) {
+        return 'no overlap';
+      }
+      const topMost = document.elementFromPoint(
+        (Math.max(f.left, d.left) + Math.min(f.right, d.right)) / 2,
+        (Math.max(f.top, d.top) + Math.min(f.bottom, d.bottom)) / 2,
+      );
+      return fab.contains(topMost) ? 'assistant over dialog' : 'dialog on top';
+    });
+    expect(stacking).not.toBe('assistant over dialog');
+  });
+});

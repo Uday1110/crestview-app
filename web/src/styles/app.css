@@ -273,7 +273,9 @@ pre,
 
 .main-content {
   flex: 1;
-  padding: var(--space-6);
+  /* The extra bottom padding is the Desk Assistant's gutter: content must be
+     able to scroll clear of the floating control, never end underneath it. */
+  padding: var(--space-6) var(--space-6) 76px;
   max-width: 1420px;
   width: 100%;
   margin: 0 auto;
@@ -1608,15 +1610,30 @@ tr.clickable-row:hover {
    Desk Assistant
    -------------------------------------------------------------------------- */
 
+/*
+ * Layering: the assistant sits above the Case Drawer and the Verification Gate
+ * (z 40), because it is context-aware of the open case and must stay reachable
+ * there, but below a blocking confirm dialog (z 60), which nothing may float
+ * over. A drawer is pinned to the right edge, so the two compete for the
+ * bottom-right corner; while one is open the assistant docks left instead of
+ * covering the drawer's footer actions.
+ */
 .assistant-root {
   position: fixed;
   right: var(--space-5);
   bottom: var(--space-5);
-  z-index: 70;
+  left: auto;
+  z-index: 50;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: var(--space-2);
+}
+
+.app-shell:has(.drawer-backdrop) .assistant-root {
+  right: auto;
+  left: var(--space-5);
+  align-items: flex-start;
 }
 
 .assistant-fab {
@@ -1806,5 +1823,11 @@ tr.clickable-row:hover {
   .assistant-root {
     right: var(--space-3);
     bottom: var(--space-3);
+  }
+
+  /* At this width a drawer covers the whole viewport, leaving no corner the
+     assistant can occupy without sitting on the drawer's own controls. */
+  .app-shell:has(.drawer-backdrop) .assistant-root {
+    display: none;
   }
 }

@@ -105,7 +105,17 @@ and the lightest in dark.
    compliance decision — back-test not run, gate checks not passed, reinsurer not approved —
    and a tooltip is not an audit trail.
 
-9. **One transition per screen.** 200ms fade-and-rise on the drawer and dialogs, and nothing
+9. **The assistant yields, it does not stack.** The Desk Assistant is the one floating
+   control, and a drawer is pinned to the same right edge, so the two compete for the
+   bottom-right corner. The rule: it layers *above* a drawer, because it answers questions
+   about the case the drawer is showing and must stay reachable there, but *below* a
+   blocking confirm dialog, which nothing may float over. While a drawer is open it docks
+   to the bottom-left, over the dimmed board rather than over the drawer's own footer
+   actions. Page content carries a bottom gutter so nothing ever comes to rest underneath
+   it. At phone width a drawer fills the viewport and leaves no free corner, so the control
+   is withdrawn rather than parked on top of the drawer's controls.
+
+10. **One transition per screen.** 200ms fade-and-rise on the drawer and dialogs, and nothing
    else moves. Everything is wrapped in `prefers-reduced-motion`. A workspace that animates
    while someone is reading a diabetic's HbA1c is a workspace that is wasting their
    attention.
