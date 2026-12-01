@@ -68,6 +68,22 @@ jobs:
           fi
           echo "id=${PROJECT_ID}" >> "${GITHUB_OUTPUT}"
 
+      - name: Ensure Artifact Registry repository exists
+        run: |
+          if ! gcloud artifacts repositories describe "${{ env.AR_REPOSITORY }}" \
+            --location="${{ env.GCP_REGION }}" \
+            --project="${{ steps.project.outputs.id }}" >/dev/null 2>&1; then
+            echo "Repository '${{ env.AR_REPOSITORY }}' not found in '${{ steps.project.outputs.id }}' (${{ env.GCP_REGION }}). Attempting to create..."
+            if ! gcloud artifacts repositories create "${{ env.AR_REPOSITORY }}" \
+              --repository-format=docker \
+              --location="${{ env.GCP_REGION }}" \
+              --project="${{ steps.project.outputs.id }}" \
+              --description="Crestview Underwriting Desk Docker images"; then
+              echo "::error::Artifact Registry repository '${{ env.AR_REPOSITORY }}' does not exist in project '${{ steps.project.outputs.id }}' region '${{ env.GCP_REGION }}', and the service account lacks permission to create it. Create it in Cloud Console -> Artifact Registry -> + Create Repository (Name: crestview, Format: Docker, Region: asia-south1)."
+              exit 1
+            fi
+          fi
+
       - name: Configure Docker for Artifact Registry
         run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
 
