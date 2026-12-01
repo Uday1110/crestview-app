@@ -20,11 +20,49 @@ export interface AssistantCaseContext {
   allGateChecksPassed: boolean;
 }
 
+export interface AssistantWorkspaceContext {
+  boardSummary: {
+    totalApplications: number;
+    byColumn: Record<string, number>;
+    rescheduleRiskIds: string[];
+    waiverCandidateIds: string[];
+  };
+  costSummary?: {
+    totalInr: number;
+    totalUsd: number;
+    inrPerUsd: number;
+    totalCalls: number;
+    byModel: Record<string, { calls: number; costInr: number }>;
+  };
+  actionQueueSummary?: {
+    totalQueued: number;
+    recentActions: Array<{
+      application_id: string;
+      action_type: string;
+      status: string;
+      released_at: string;
+    }>;
+  };
+  auditSummary?: {
+    totalRuns: number;
+    runs: Array<{ id: string; application_id: string; outcome: string; attempts: number }>;
+  };
+  ruleSummary?: {
+    latestVersion: number;
+    reinsurerSignoff: boolean;
+    lastBacktestPassed: boolean | null;
+  };
+  healthSummary?: {
+    components: Array<{ component: string; status: string }>;
+  };
+}
+
 export interface AssistantRequest {
   user: SafeUser;
   question: string;
   currentRoute: string;
   caseContext: AssistantCaseContext | null;
+  workspaceContext?: AssistantWorkspaceContext | null;
   history: Array<{ role: 'user' | 'assistant'; text: string }>;
   liveLlmAllowed: boolean;
   dpiaStatus: 'approved' | 'pending';
@@ -168,6 +206,49 @@ export function buildOfflineAssistantAnswer(req: AssistantRequest): string {
     ].join('\n\n');
   }
 
+  if (q.includes('spend') || q.includes('cost') || q.includes('inr') || q.includes('usd')) {
+    if (req.workspaceContext?.costSummary) {
+      const c = req.workspaceContext.costSummary;
+      const modelBreakdown = Object.entries(c.byModel)
+        .map(([m, stats]) => `${m}: ${stats.calls} call(s), ₹${stats.costInr.toFixed(2)}`)
+        .join('; ');
+      return [
+        `Total recorded spend on Cost Lens: ₹${c.totalInr.toFixed(2)} ($${c.totalUsd.toFixed(2)} USD @ ₹${c.inrPerUsd}/USD) across ${c.totalCalls} logged model call(s).`,
+        modelBreakdown ? `Breakdown by model: ${modelBreakdown}.` : '',
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+    }
+    return 'Cost Lens spend totals are only available for Chief Underwriting Officer (cuo) and Admin roles (Not available for your role).';
+  }
+
+  if (q.includes('reschedule') || q.includes('board') || q.includes('how many') || q.includes('waiver candidate')) {
+    if (req.workspaceContext?.boardSummary) {
+      const b = req.workspaceContext.boardSummary;
+      const colSummary = Object.entries(b.byColumn)
+        .map(([col, cnt]) => `${col}: ${cnt}`)
+        .join(', ');
+      return [
+        `Triage Board summary (${b.totalApplications} total applications): ${colSummary}.`,
+        `Reschedule Risk cases (${b.rescheduleRiskIds.length}): ${b.rescheduleRiskIds.join(', ') || 'None'}.`,
+        `Waiver Candidate cases (${b.waiverCandidateIds.length}): ${b.waiverCandidateIds.join(', ') || 'None'}.`,
+      ].join('\n\n');
+    }
+  }
+
+  if (q.includes('queue') || q.includes('action')) {
+    if (req.workspaceContext?.actionQueueSummary) {
+      const aq = req.workspaceContext.actionQueueSummary;
+      if (aq.totalQueued === 0) {
+        return 'The Action Queue currently has 0 queued actions. Release a verified case from Verification Gate Step 3 to populate it.';
+      }
+      return `Action Queue has ${aq.totalQueued} queued record(s). Latest: ${aq.recentActions
+        .map((a) => `${a.application_id} (${a.action_type} — ${a.status})`)
+        .join('; ')}.`;
+    }
+    return 'Action Queue is not available for your role.';
+  }
+
   if (req.caseContext && (q.includes('case') || q.includes('cv-') || q.includes('this') || q.includes('why') || q.includes('next') || q.includes('block') || q.includes('pdf') || q.includes('gate') || q.includes('lab') || q.includes('waiver') || q.includes('reinsurer'))) {
     return summarizeCaseOffline(req.caseContext, req.user);
   }
@@ -209,7 +290,7 @@ function buildLlmSystemInstruction(user: SafeUser): string {
     '1. Assistive guidance only. NEVER recommend approving, declining, or loading a policy. State clearly that a qualified human underwriter makes every policy decision.',
     '2. NEVER compose free-text customer SMS/WhatsApp messages. Direct users to the three pre-approved templates in Step 2 (Refine / Nudge).',
     '3. When citing lab values, ALWAYS include their exact PDF page, line, confidence, and whether they are verified or "Unverified — Manual Check Required".',
-    '4. Only reference capabilities permitted for the user role above.',
+    '4. Only reference capabilities and data permitted for the user role above. When live workspace metrics (spend, board counts, queue, audit, rules, health) are included in the prompt, cite those exact figures directly rather than telling the user to look them up themselves.',
     '5. Keep answers concise, clear, and structured in short bullet points or paragraphs.',
     'Return ONLY valid JSON: {"answer": "<your helpful markdown/text response>"}.',
   ].join('\n');
@@ -220,6 +301,10 @@ function buildLlmPrompt(req: AssistantRequest): string {
     `Current screen: ${req.currentRoute} (${describeScreen(req.currentRoute)})`,
     `DPIA status: ${req.dpiaStatus}, Outage simulated: ${req.outageSimulated}`,
   ];
+
+  if (req.workspaceContext) {
+    sections.push(`Role-Scoped Live Workspace Data:\n${JSON.stringify(req.workspaceContext, null, 2)}`);
+  }
 
   if (req.caseContext) {
     const c = req.caseContext;

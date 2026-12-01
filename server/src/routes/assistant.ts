@@ -2,7 +2,11 @@ import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAuth, writeAuditEvent, type AppContext } from '../auth/session.js';
-import { answerDeskAssistant, type AssistantCaseContext } from '../domain/assistant.js';
+import {
+  answerDeskAssistant,
+  type AssistantCaseContext,
+  type AssistantWorkspaceContext,
+} from '../domain/assistant.js';
 import { areAllGateChecksPassed, isGateStale } from '../domain/gate.js';
 import { parseExtractionPromptConfig } from '../domain/geminiAdapter.js';
 import { evaluateTriage } from '../domain/triage.js';
@@ -60,6 +64,103 @@ function loadCaseContext(ctx: AppContext, applicationId: string): AssistantCaseC
   };
 }
 
+function loadWorkspaceContext(ctx: AppContext, role: string): AssistantWorkspaceContext {
+  const apps = ctx.db
+    .prepare('SELECT id, board_column, days_elapsed, reschedule_risk, triage_tag FROM applications ORDER BY id')
+    .all() as Array<{
+    id: string;
+    board_column: string;
+    days_elapsed: number;
+    reschedule_risk: number;
+    triage_tag: string;
+  }>;
+
+  const byColumn: Record<string, number> = {};
+  const rescheduleRiskIds: string[] = [];
+  const waiverCandidateIds: string[] = [];
+  for (const a of apps) {
+    byColumn[a.board_column] = (byColumn[a.board_column] ?? 0) + 1;
+    if (a.reschedule_risk === 1 || a.days_elapsed > 7) rescheduleRiskIds.push(a.id);
+    if (a.triage_tag === 'Waiver Candidate') waiverCandidateIds.push(a.id);
+  }
+
+  const workspace: AssistantWorkspaceContext = {
+    boardSummary: {
+      totalApplications: apps.length,
+      byColumn,
+      rescheduleRiskIds,
+      waiverCandidateIds,
+    },
+  };
+
+  if (role === 'underwriter' || role === 'ops' || role === 'admin') {
+    const actions = ctx.db
+      .prepare('SELECT application_id, action_type, status, released_at FROM actions ORDER BY released_at DESC LIMIT 5')
+      .all() as Array<{ application_id: string; action_type: string; status: string; released_at: string }>;
+    const countRow = ctx.db.prepare('SELECT COUNT(*) AS cnt FROM actions').get() as { cnt: number };
+    workspace.actionQueueSummary = {
+      totalQueued: countRow.cnt,
+      recentActions: actions,
+    };
+  }
+
+  if (role === 'cuo' || role === 'admin') {
+    const costRows = ctx.db
+      .prepare('SELECT model, cost_inr FROM cost_entries')
+      .all() as Array<{ model: string; cost_inr: number }>;
+    const rateRow = ctx.db
+      .prepare("SELECT value FROM system_config WHERE key = 'inr_per_usd'")
+      .get() as { value: string } | undefined;
+    const inrPerUsd = Number(rateRow?.value ?? '84.5');
+    const totalInr = Number(costRows.reduce((acc, r) => acc + r.cost_inr, 0).toFixed(2));
+    const totalUsd = Number((totalInr / inrPerUsd).toFixed(2));
+    const byModel: Record<string, { calls: number; costInr: number }> = {};
+    for (const r of costRows) {
+      const entry = byModel[r.model] ?? { calls: 0, costInr: 0 };
+      entry.calls += 1;
+      entry.costInr = Number((entry.costInr + r.cost_inr).toFixed(2));
+      byModel[r.model] = entry;
+    }
+    workspace.costSummary = {
+      totalInr,
+      totalUsd,
+      inrPerUsd,
+      totalCalls: costRows.length,
+      byModel,
+    };
+
+    const runs = ctx.db
+      .prepare('SELECT id, application_id, outcome, attempts FROM workflow_runs ORDER BY created_at DESC LIMIT 10')
+      .all() as Array<{ id: string; application_id: string; outcome: string; attempts: number }>;
+    const runCount = ctx.db.prepare('SELECT COUNT(*) AS cnt FROM workflow_runs').get() as { cnt: number };
+    workspace.auditSummary = {
+      totalRuns: runCount.cnt,
+      runs,
+    };
+  }
+
+  if (role === 'admin') {
+    const latestRule = ctx.db
+      .prepare('SELECT version, reinsurer_signoff FROM rule_versions ORDER BY version DESC LIMIT 1')
+      .get() as { version: number; reinsurer_signoff: number } | undefined;
+    const latestBt = ctx.db
+      .prepare('SELECT passed FROM rule_backtests ORDER BY created_at DESC LIMIT 1')
+      .get() as { passed: number } | undefined;
+    workspace.ruleSummary = {
+      latestVersion: latestRule?.version ?? 1,
+      reinsurerSignoff: latestRule?.reinsurer_signoff === 1,
+      lastBacktestPassed: latestBt ? latestBt.passed === 1 : null,
+    };
+
+    const components = ctx.db
+      .prepare('SELECT component, status FROM system_health ORDER BY id ASC')
+      .all() as Array<{ component: string; status: string }>;
+    workspace.healthSummary = { components };
+  }
+
+  return workspace;
+}
+
 export function registerAssistantRoutes(app: FastifyInstance, ctx: AppContext): void {
   app.post('/api/assistant/ask', { preHandler: requireAuth(ctx) }, async (request, reply) => {
     const parsed = askSchema.safeParse(request.body);
@@ -90,12 +191,14 @@ export function registerAssistantRoutes(app: FastifyInstance, ctx: AppContext): 
 
     const dpiaStatus = ctx.dpiaStatus();
     const liveLlmAllowed = ctx.providerMode() === 'live';
+    const workspaceContext = loadWorkspaceContext(ctx, request.currentUser!.role);
 
     const result = await answerDeskAssistant({
       user: request.currentUser!,
       question,
       currentRoute,
       caseContext,
+      workspaceContext,
       history,
       liveLlmAllowed,
       dpiaStatus,

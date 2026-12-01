@@ -621,5 +621,26 @@ describe('Crestview Underwriting Desk API', () => {
       .prepare("SELECT * FROM audit_events WHERE action = 'ASSISTANT_QUERY' AND entity_id = 'CV-2026-4104'")
       .get();
     expect(auditRow).toBeDefined();
+
+    // RBAC on live workspace telemetry: admin sees total recorded spend, underwriter does not
+    const adminCookie = await loginAs('admin@crestviewlife.in');
+    const adminCostRes = await app.inject({
+      method: 'POST',
+      url: '/api/assistant/ask',
+      headers: { cookie: adminCookie },
+      payload: { question: 'What is the total recorded spend?', currentRoute: '/cost-lens' },
+    });
+    expect(adminCostRes.statusCode).toBe(200);
+    expect(adminCostRes.json().answer).toContain('₹17.50');
+
+    const uwCostRes = await app.inject({
+      method: 'POST',
+      url: '/api/assistant/ask',
+      headers: { cookie: uwCookie },
+      payload: { question: 'What is the total recorded spend?', currentRoute: '/triage-board' },
+    });
+    expect(uwCostRes.statusCode).toBe(200);
+    expect(uwCostRes.json().answer).not.toContain('₹17.50');
+    expect(uwCostRes.json().answer).toContain('Not available for your role');
   });
 });
