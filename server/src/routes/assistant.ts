@@ -182,6 +182,12 @@ export function registerAssistantRoutes(app: FastifyInstance, ctx: AppContext): 
       .get() as { value: string } | undefined;
     const outageSimulated = outageRow?.value === 'true';
 
+    const fxRow = ctx.db
+      .prepare("SELECT value FROM system_config WHERE key = 'inr_per_usd'")
+      .get() as { value: string } | undefined;
+    const parsedFx = fxRow ? Number(fxRow.value) : 84.5;
+    const inrPerUsd = Number.isFinite(parsedFx) && parsedFx > 0 ? parsedFx : 84.5;
+
     const promptRow = ctx.db
       .prepare(
         "SELECT content FROM rule_versions WHERE rule_set = 'extraction_prompts' ORDER BY version DESC LIMIT 1",
@@ -205,6 +211,7 @@ export function registerAssistantRoutes(app: FastifyInstance, ctx: AppContext): 
       outageSimulated,
       promptConfig,
       geminiInvoker: ctx.geminiInvoker,
+      inrPerUsd,
     });
 
     const nowIso = ctx.now().toISOString();
@@ -242,6 +249,7 @@ export function registerAssistantRoutes(app: FastifyInstance, ctx: AppContext): 
           mode: result.mode,
           model: result.model,
           fallbackUsed: result.fallbackUsed,
+          usage: result.usage,
         },
         createdAt: nowIso,
       });

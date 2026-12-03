@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import type { ExtractionPromptConfig, GeminiInvoker } from './geminiAdapter.js';
+import {
+  calculateGeminiCostInr,
+  invokeGeminiJson,
+  type ExtractionPromptConfig,
+  type GeminiInvoker,
+  type GeminiUsage,
+} from './geminiAdapter.js';
 import type { TriageEvaluation } from './triage.js';
 import type {
   ApplicationRecord,
@@ -69,6 +75,7 @@ export interface AssistantRequest {
   outageSimulated: boolean;
   promptConfig: ExtractionPromptConfig;
   geminiInvoker: GeminiInvoker | null;
+  inrPerUsd?: number;
 }
 
 export interface AssistantResponse {
@@ -76,6 +83,7 @@ export interface AssistantResponse {
   mode: 'live' | 'offline';
   model: string;
   fallbackUsed: boolean;
+  usage?: GeminiUsage;
   latencyMs: number;
   costInr: number;
   safetyNote: string;
@@ -368,43 +376,56 @@ export async function answerDeskAssistant(req: AssistantRequest): Promise<Assist
 
   const systemInstruction = buildLlmSystemInstruction(req.user);
   const prompt = buildLlmPrompt(req);
+  const inrPerUsd = req.inrPerUsd ?? 84.5;
   const startMs = Date.now();
 
   try {
-    const raw = await req.geminiInvoker.generateJson({
+    const res = await invokeGeminiJson(req.geminiInvoker, {
       model: req.promptConfig.primaryModel,
       systemInstruction,
       prompt,
       temperature: 0.2,
     });
-    const parsed = assistantJsonSchema.parse(JSON.parse(raw));
+    const parsed = assistantJsonSchema.parse(JSON.parse(res.text));
     const latencyMs = Math.max(1, Date.now() - startMs);
+    const usage: GeminiUsage = res.usage ?? {
+      promptTokens: Math.ceil((systemInstruction.length + prompt.length) / 4),
+      outputTokens: Math.ceil(res.text.length / 4),
+      thoughtsTokens: 0,
+    };
     return {
       answer: parsed.answer,
       mode: 'live',
       model: req.promptConfig.primaryModel,
       fallbackUsed: false,
+      usage,
       latencyMs,
-      costInr: req.promptConfig.primaryModel.includes('lite') ? 0.45 : 1.15,
+      costInr: calculateGeminiCostInr(req.promptConfig.primaryModel, usage, inrPerUsd),
       safetyNote,
     };
   } catch {
     try {
-      const rawFallback = await req.geminiInvoker.generateJson({
+      const resFallback = await invokeGeminiJson(req.geminiInvoker, {
         model: req.promptConfig.fallbackModel,
         systemInstruction,
         prompt,
         temperature: 0.2,
       });
-      const parsed = assistantJsonSchema.parse(JSON.parse(rawFallback));
+      const parsed = assistantJsonSchema.parse(JSON.parse(resFallback.text));
       const latencyMs = Math.max(1, Date.now() - startMs);
+      const usage: GeminiUsage = resFallback.usage ?? {
+        promptTokens: Math.ceil((systemInstruction.length + prompt.length) / 4),
+        outputTokens: Math.ceil(resFallback.text.length / 4),
+        thoughtsTokens: 0,
+      };
       return {
         answer: parsed.answer,
         mode: 'live',
         model: `${req.promptConfig.fallbackModel} (fallback)`,
         fallbackUsed: true,
+        usage,
         latencyMs,
-        costInr: req.promptConfig.fallbackModel.includes('lite') ? 0.45 : 1.15,
+        costInr: calculateGeminiCostInr(req.promptConfig.fallbackModel, usage, inrPerUsd),
         safetyNote,
       };
     } catch {

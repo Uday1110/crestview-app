@@ -1,3 +1,4 @@
+import type { GeminiUsage } from './geminiAdapter.js';
 import type { SyntheticPdfFixture } from '../db/syntheticPdfs.js';
 import {
   REINSURER_TEST_LIMITS,
@@ -26,6 +27,7 @@ export interface ExtractionResult {
   model: string;
   fallbackUsed?: boolean;
   promptTone?: string;
+  usage?: GeminiUsage;
   latencyMs: number;
   costInr: number;
 }

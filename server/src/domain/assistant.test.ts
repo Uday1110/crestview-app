@@ -153,4 +153,46 @@ describe('Desk Assistant', () => {
     expect(res.model).toBe('gemini-3.5-flash (fallback)');
     expect(res.answer).toContain('Page 1, Line 7');
   });
+
+  it('computes live Desk Assistant costInr from Gemini usageMetadata tokens and FX rate', async () => {
+    const invoker: GeminiInvoker = {
+      async generateJson() {
+        throw new Error('should prefer generateJsonWithUsage');
+      },
+      async generateJsonWithUsage() {
+        return {
+          text: JSON.stringify({
+            answer: 'Review HbA1c on Page 1, Line 7 before releasing.',
+          }),
+          usage: {
+            promptTokens: 1500,
+            outputTokens: 300,
+            thoughtsTokens: 200,
+          },
+        };
+      },
+    };
+
+    const res = await answerDeskAssistant({
+      user: UW_USER,
+      question: 'Summarize pending items',
+      currentRoute: '/triage-board',
+      caseContext: makeCase4104(),
+      history: [],
+      liveLlmAllowed: true,
+      dpiaStatus: 'approved',
+      outageSimulated: false,
+      promptConfig: DEFAULT_PROMPT_CONFIG,
+      geminiInvoker: invoker,
+      inrPerUsd: 84.5,
+    });
+
+    expect(res.mode).toBe('live');
+    expect(res.usage).toEqual({
+      promptTokens: 1500,
+      outputTokens: 300,
+      thoughtsTokens: 200,
+    });
+    expect(res.costInr).toBe(0.1436);
+  });
 });

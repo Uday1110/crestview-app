@@ -53,6 +53,17 @@ const llmResponseSchema = z.object({
   labs: z.array(llmLabSchema).min(1),
 });
 
+export interface GeminiUsage {
+  promptTokens: number;
+  outputTokens: number;
+  thoughtsTokens: number;
+}
+
+export interface GeminiInvocationResult {
+  text: string;
+  usage?: GeminiUsage;
+}
+
 export interface GeminiInvoker {
   generateJson(params: {
     model: string;
@@ -60,6 +71,54 @@ export interface GeminiInvoker {
     prompt: string;
     temperature: number;
   }): Promise<string>;
+  generateJsonWithUsage?(params: {
+    model: string;
+    systemInstruction: string;
+    prompt: string;
+    temperature: number;
+  }): Promise<GeminiInvocationResult>;
+}
+
+export const GEMINI_PRICING_PER_MILLION_USD = {
+  lite: { inputUsd: 0.3, outputUsd: 2.5 },
+  flash: { inputUsd: 1.5, outputUsd: 9.0 },
+} as const;
+
+export function calculateGeminiCostInr(
+  model: string,
+  usage: GeminiUsage,
+  inrPerUsd = 84.5,
+): number {
+  const tier = model.toLowerCase().includes('lite')
+    ? GEMINI_PRICING_PER_MILLION_USD.lite
+    : GEMINI_PRICING_PER_MILLION_USD.flash;
+
+  const inputUsd = (usage.promptTokens / 1_000_000) * tier.inputUsd;
+  const outputUsd = ((usage.outputTokens + usage.thoughtsTokens) / 1_000_000) * tier.outputUsd;
+  return Number(((inputUsd + outputUsd) * inrPerUsd).toFixed(4));
+}
+
+export async function invokeGeminiJson(
+  invoker: GeminiInvoker,
+  params: {
+    model: string;
+    systemInstruction: string;
+    prompt: string;
+    temperature: number;
+  },
+): Promise<GeminiInvocationResult> {
+  if (invoker.generateJsonWithUsage) {
+    return invoker.generateJsonWithUsage(params);
+  }
+  const text = await invoker.generateJson(params);
+  return {
+    text,
+    usage: {
+      promptTokens: Math.ceil((params.systemInstruction.length + params.prompt.length) / 4),
+      outputTokens: Math.ceil(text.length / 4),
+      thoughtsTokens: 0,
+    },
+  };
 }
 
 export class GoogleGenAiInvoker implements GeminiInvoker {
@@ -69,12 +128,12 @@ export class GoogleGenAiInvoker implements GeminiInvoker {
     this.ai = new GoogleGenAI({ apiKey });
   }
 
-  async generateJson(params: {
+  async generateJsonWithUsage(params: {
     model: string;
     systemInstruction: string;
     prompt: string;
     temperature: number;
-  }): Promise<string> {
+  }): Promise<GeminiInvocationResult> {
     const response = await this.ai.models.generateContent({
       model: params.model,
       contents: params.prompt,
@@ -88,7 +147,27 @@ export class GoogleGenAiInvoker implements GeminiInvoker {
     if (!text) {
       throw new Error(`Empty response from Gemini model ${params.model}`);
     }
-    return text;
+    const meta = response.usageMetadata;
+    return {
+      text,
+      usage: meta
+        ? {
+            promptTokens: meta.promptTokenCount ?? 0,
+            outputTokens: meta.candidatesTokenCount ?? 0,
+            thoughtsTokens: meta.thoughtsTokenCount ?? 0,
+          }
+        : undefined,
+    };
+  }
+
+  async generateJson(params: {
+    model: string;
+    systemInstruction: string;
+    prompt: string;
+    temperature: number;
+  }): Promise<string> {
+    const res = await this.generateJsonWithUsage(params);
+    return res.text;
   }
 }
 
@@ -133,10 +212,16 @@ export class GeminiExtractionAdapter implements ExtractionAdapter {
   readonly mode = 'live' as const;
   private readonly invoker: GeminiInvoker;
   private readonly getConfig: () => ExtractionPromptConfig;
+  private readonly inrPerUsd: number;
 
-  constructor(invoker: GeminiInvoker, getConfig: () => ExtractionPromptConfig = () => DEFAULT_PROMPT_CONFIG) {
+  constructor(
+    invoker: GeminiInvoker,
+    getConfig: () => ExtractionPromptConfig = () => DEFAULT_PROMPT_CONFIG,
+    inrPerUsd = 84.5,
+  ) {
     this.invoker = invoker;
     this.getConfig = getConfig;
+    this.inrPerUsd = inrPerUsd;
   }
 
   async extract(req: ExtractionRequest): Promise<ExtractionResult> {
@@ -148,31 +233,31 @@ export class GeminiExtractionAdapter implements ExtractionAdapter {
     const clampedPass = Math.min(Math.max(req.passNumber, 1), config.maxExtractionPasses);
     const prompt = buildExtractionPrompt(req.pdfFixture, config);
 
-    let rawJson: string;
+    let invocation: GeminiInvocationResult;
     let modelUsed = config.primaryModel;
     let fallbackUsed = false;
     const startMs = Date.now();
 
     try {
-      rawJson = await this.invoker.generateJson({
+      invocation = await invokeGeminiJson(this.invoker, {
         model: config.primaryModel,
         systemInstruction: config.systemPrompt,
         prompt,
         temperature: config.temperature,
       });
       // Validate primary output before accepting; invalid JSON triggers fallback model too
-      llmResponseSchema.parse(JSON.parse(rawJson));
+      llmResponseSchema.parse(JSON.parse(invocation.text));
     } catch (primaryErr) {
       fallbackUsed = true;
       modelUsed = config.fallbackModel;
       try {
-        rawJson = await this.invoker.generateJson({
+        invocation = await invokeGeminiJson(this.invoker, {
           model: config.fallbackModel,
           systemInstruction: config.systemPrompt,
           prompt,
           temperature: config.temperature,
         });
-        llmResponseSchema.parse(JSON.parse(rawJson));
+        llmResponseSchema.parse(JSON.parse(invocation.text));
       } catch (fallbackErr) {
         const primaryMsg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
         const fallbackMsg = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
@@ -183,7 +268,7 @@ export class GeminiExtractionAdapter implements ExtractionAdapter {
     }
 
     const latencyMs = Math.max(1, Date.now() - startMs);
-    const parsed = llmResponseSchema.parse(JSON.parse(rawJson));
+    const parsed = llmResponseSchema.parse(JSON.parse(invocation.text));
 
     // Map back onto existing lab rows (preserving IDs when names match) and enforce Safety Rule 3
     const existingByName = new Map(req.existingLabs.map((l) => [l.name.toLowerCase(), l]));
@@ -231,7 +316,12 @@ export class GeminiExtractionAdapter implements ExtractionAdapter {
         ? 'Automated extraction confidence below threshold. Manual PDF reading required before decision.'
         : null;
 
-    const costInr = modelUsed.includes('lite') ? 1.85 : 4.25;
+    const effectiveUsage: GeminiUsage = invocation.usage ?? {
+      promptTokens: Math.ceil((config.systemPrompt.length + prompt.length) / 4),
+      outputTokens: Math.ceil(invocation.text.length / 4),
+      thoughtsTokens: 0,
+    };
+    const costInr = calculateGeminiCostInr(modelUsed, effectiveUsage, this.inrPerUsd);
 
     return {
       passNumber: clampedPass,
@@ -243,6 +333,7 @@ export class GeminiExtractionAdapter implements ExtractionAdapter {
       model: fallbackUsed ? `${modelUsed} (fallback)` : modelUsed,
       fallbackUsed,
       promptTone: config.promptTone,
+      usage: effectiveUsage,
       latencyMs,
       costInr,
     };

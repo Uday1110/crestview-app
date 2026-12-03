@@ -272,7 +272,16 @@ export function registerApplicationRoutes(app: FastifyInstance, ctx: AppContext)
 
       let result: ExtractionResult;
       if (wantLiveLlm && ctx.geminiInvoker) {
-        const geminiAdapter = new GeminiExtractionAdapter(ctx.geminiInvoker, () => promptConfig);
+        const fxRow = ctx.db
+          .prepare("SELECT value FROM system_config WHERE key = 'inr_per_usd'")
+          .get() as { value: string } | undefined;
+        const parsedFx = fxRow ? Number(fxRow.value) : 84.5;
+        const inrPerUsd = Number.isFinite(parsedFx) && parsedFx > 0 ? parsedFx : 84.5;
+        const geminiAdapter = new GeminiExtractionAdapter(
+          ctx.geminiInvoker,
+          () => promptConfig,
+          inrPerUsd,
+        );
         try {
           result = await geminiAdapter.extract({
             applicationId: id,
@@ -380,6 +389,7 @@ export function registerApplicationRoutes(app: FastifyInstance, ctx: AppContext)
             promptTone: result.promptTone ?? promptConfig.promptTone,
             belowThreshold: result.belowThreshold,
             blockingMessage: result.blockingMessage,
+            usage: result.usage,
           },
           createdAt: nowIso,
         });
@@ -396,6 +406,7 @@ export function registerApplicationRoutes(app: FastifyInstance, ctx: AppContext)
           promptTone: result.promptTone ?? promptConfig.promptTone,
           belowThreshold: result.belowThreshold,
           blockingMessage: result.blockingMessage,
+          usage: result.usage,
         },
       };
     },

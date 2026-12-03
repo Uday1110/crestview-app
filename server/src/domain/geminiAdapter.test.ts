@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SYNTHETIC_PDF_FIXTURES } from '../db/syntheticPdfs.js';
 import {
+  calculateGeminiCostInr,
   DEFAULT_PROMPT_CONFIG,
   GeminiExtractionAdapter,
   type GeminiInvoker,
@@ -149,5 +150,66 @@ describe('GeminiExtractionAdapter (primary + fallback)', () => {
 
     expect(result.labs[0]!.status).toBe('unverified');
     expect(result.labs[0]!.flag).toBe('Unverified — Manual Check Required');
+  });
+
+  it('calculates exact INR cost from usageMetadata tokens for lite and flash models', async () => {
+    // 1000 input + (400 output + 100 thoughts) on flash-lite @ $0.30/$2.50 per 1M * ₹84.5/USD
+    const liteInr = calculateGeminiCostInr(
+      'gemini-3.5-flash-lite',
+      { promptTokens: 1000, outputTokens: 400, thoughtsTokens: 100 },
+      84.5,
+    );
+    expect(liteInr).toBe(0.131);
+
+    // Same token counts on flash @ $1.50/$9.00 per 1M * ₹84.5/USD -> fallback suffix stripped
+    const flashInr = calculateGeminiCostInr(
+      'gemini-3.5-flash (fallback)',
+      { promptTokens: 1000, outputTokens: 400, thoughtsTokens: 100 },
+      84.5,
+    );
+    expect(flashInr).toBe(0.507);
+
+    const invoker: GeminiInvoker = {
+      async generateJson() {
+        throw new Error('should prefer generateJsonWithUsage');
+      },
+      async generateJsonWithUsage() {
+        return {
+          text: JSON.stringify({
+            labs: [
+              {
+                name: 'Fasting Glucose',
+                value: '89',
+                unit: 'mg/dL',
+                page: 1,
+                line: 4,
+                confidence: 0.99,
+                scan_quality: 'good',
+              },
+            ],
+          }),
+          usage: {
+            promptTokens: 2000,
+            outputTokens: 500,
+            thoughtsTokens: 250,
+          },
+        };
+      },
+    };
+
+    const adapter = new GeminiExtractionAdapter(invoker, () => DEFAULT_PROMPT_CONFIG, 84.5);
+    const result = await adapter.extract({
+      applicationId: 'CV-2026-4108',
+      passNumber: 1,
+      existingLabs: [],
+      pdfFixture: SYNTHETIC_PDF_FIXTURES['CV-2026-4108']!,
+    });
+
+    expect(result.usage).toEqual({
+      promptTokens: 2000,
+      outputTokens: 500,
+      thoughtsTokens: 250,
+    });
+    expect(result.costInr).toBe(0.2091);
   });
 });

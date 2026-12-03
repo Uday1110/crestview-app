@@ -2,6 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { apiFetch } from '../api/client';
 
+/** Formats INR amounts with 4 decimals for sub-₹0.10 live token calls so micro-spend does not round to ₹0.00. */
+function formatInr(amount: number): string {
+  return `₹${amount > 0 && amount < 0.1 ? amount.toFixed(4) : amount.toFixed(2)}`;
+}
+
 interface CostResponse {
   entries: Array<{
     id: string;
@@ -68,7 +73,7 @@ export function CostLensPage() {
         <div className="metrics-strip">
           <div className="card">
             <div className="metric-title">Total Recorded Spend</div>
-            <div className="metric-value">₹{data.totalInr.toFixed(2)}</div>
+            <div className="metric-value">{formatInr(data.totalInr)}</div>
             <div className="metric-sub">
               ${data.totalUsd.toFixed(2)} USD @ ₹{data.inrPerUsd}/USD · Extraction passes logged: {data.entries.length}
             </div>
@@ -239,7 +244,7 @@ export function CostLensPage() {
                   </td>
                   <td>{entry.scan_quality_flag}</td>
                   <td className="num">{entry.latency_ms} ms</td>
-                  <td className="num">₹{entry.cost_inr.toFixed(2)}</td>
+                  <td className="num">{formatInr(entry.cost_inr)}</td>
                 </tr>
               ))}
             </tbody>

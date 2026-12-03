@@ -3,8 +3,8 @@
 All items below are tracked as **open gaps** (unverified placeholders or unbuilt production integrations), not validated production facts.
 
 1. **Gap — Live LLM Gateway Requires DPIA Approval, API Key, and In-Region Hosting Verification**
-   - Current behavior: `server/src/domain/geminiAdapter.ts` implements `GeminiExtractionAdapter` (`gemini-3.5-flash-lite` primary with automatic fallback to `gemini-3.5-flash` and configurable prompt-tone presets in Rule Lab), while `SyntheticExtractionAdapter` runs offline by default when `GEMINI_API_KEY` is absent or `PROVIDER_MODE=demo`. Live calls are blocked unless `DPIA_STATUS=approved`.
-   - Missing for production: Verified India-residency private VPC endpoint / Vertex AI in-region binding (rather than public API key auth), real token-level billing telemetry, and live accuracy benchmarks against scanned PDFs.
+   - Current behavior: `server/src/domain/geminiAdapter.ts` implements `GeminiExtractionAdapter` (`gemini-3.5-flash-lite` primary with automatic fallback to `gemini-3.5-flash` and configurable prompt-tone presets in Rule Lab), while `SyntheticExtractionAdapter` runs offline by default when `GEMINI_API_KEY` is absent or `PROVIDER_MODE=demo`. Live calls are blocked unless `DPIA_STATUS=approved`. In live mode, `GoogleGenAiInvoker.generateJsonWithUsage` captures `usageMetadata` (`promptTokenCount`, `candidatesTokenCount`, `thoughtsTokenCount`) and computes INR cost via `calculateGeminiCostInr` converted at `system_config.inr_per_usd`.
+   - Missing for production: Verified India-residency private VPC endpoint / Vertex AI in-region binding (rather than public API key auth), invoice reconciliation against Cloud Billing exports, and live accuracy benchmarks against scanned PDFs.
 
 2. **Gap — Placeholder Diagnostic PDFs**
    - Current behavior: `server/src/db/syntheticPdfs.ts` writes synthetic text-only diagnostic PDFs and JSON line maps into `data/pdfs/` (`SYNTHETIC DIAGNOSTIC PDF — DEMO FIXTURE ONLY`).
