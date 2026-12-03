@@ -11,6 +11,7 @@ import {
   type AppContext,
 } from '../auth/session.js';
 import { getRepoRoot } from '../db/connection.js';
+import { evaluateSyntheticBacktest } from '../domain/backtest.js';
 import { parseExtractionPromptConfig } from '../domain/geminiAdapter.js';
 import type { RuleSet } from '../domain/types.js';
 
@@ -33,70 +34,6 @@ const ruleCandidatesSchema = z.object({
 function canonicalCandidatesHash(candidates: Record<RuleSet, string>): string {
   const normalized = RULE_SETS.map((k) => [k, candidates[k].trim()]);
   return crypto.createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
-}
-
-function evaluateSyntheticBacktest(candidates: Record<RuleSet, string>): {
-  passed: boolean;
-  totalCases: number;
-  earlyDisclosureRiskDelta: number;
-  summary: string;
-} {
-  let waiverCfg: Record<string, unknown>;
-  let fraudCfg: Record<string, unknown>;
-  let promptCfg: Record<string, unknown>;
-  let gateCfg: Record<string, unknown>;
-  try {
-    waiverCfg = JSON.parse(candidates.waiver_thresholds) as Record<string, unknown>;
-    fraudCfg = JSON.parse(candidates.fraud_rules) as Record<string, unknown>;
-    promptCfg = JSON.parse(candidates.extraction_prompts) as Record<string, unknown>;
-    gateCfg = JSON.parse(candidates.citation_gate) as Record<string, unknown>;
-  } catch {
-    return {
-      passed: false,
-      totalCases: 50,
-      earlyDisclosureRiskDelta: 9.9,
-      summary: 'Back-test failed: one or more rule sets contain invalid JSON',
-    };
-  }
-
-  const maxSa = Number(waiverCfg.maxSumAssuredLakhExclusive ?? 100);
-  const maxAge = Number(waiverCfg.maxAgeInclusive ?? 35);
-  const requireClean = waiverCfg.requireCleanDisclosure !== false;
-  const requireNonSmoker = waiverCfg.requireNonSmoker !== false;
-  const requireNoIncrease = waiverCfg.requireNoRecentIncrease !== false;
-  const minConf = Number(gateCfg.minOcrConfidence ?? promptCfg.minConfidenceThreshold ?? 0.98);
-  const flagIncrease = fraudCfg.flagRecentSumAssuredIncrease !== false;
-  const promptTemp = Number(promptCfg.temperature ?? 0);
-  const requireCitations = promptCfg.requirePageAndLineCitation !== false;
-
-  const increasesRisk =
-    maxSa > 120 ||
-    maxAge > 45 ||
-    !requireClean ||
-    !requireNonSmoker ||
-    !requireNoIncrease ||
-    !flagIncrease ||
-    minConf < 0.95 ||
-    promptTemp > 0.2 ||
-    !requireCitations;
-
-  if (increasesRisk) {
-    return {
-      passed: false,
-      totalCases: 50,
-      earlyDisclosureRiskDelta: 2.4,
-      summary:
-        'Back-test FAILED on 50 synthetic historical cases: early non-disclosure risk increased by +2.4% (exceeds 0.0% ceiling).',
-    };
-  }
-
-  return {
-    passed: true,
-    totalCases: 50,
-    earlyDisclosureRiskDelta: 0.0,
-    summary:
-      'Back-test PASSED on 50 synthetic historical cases with 0.0% early non-disclosure risk increase. Reinsurer sign-off still required before production activation.',
-  };
 }
 
 export function registerOperationsAndAdminRoutes(app: FastifyInstance, ctx: AppContext): void {
@@ -338,6 +275,8 @@ export function registerOperationsAndAdminRoutes(app: FastifyInstance, ctx: AppC
           contentHash,
           passed: result.passed,
           totalCases: result.totalCases,
+          waivedCount: result.waivedCount,
+          missedEarlyDisclosures: result.missedEarlyDisclosures,
           earlyDisclosureRiskDelta: result.earlyDisclosureRiskDelta,
         },
         createdAt: nowIso,
@@ -349,6 +288,8 @@ export function registerOperationsAndAdminRoutes(app: FastifyInstance, ctx: AppC
       contentHash,
       passed: result.passed,
       totalCases: result.totalCases,
+      waivedCount: result.waivedCount,
+      missedEarlyDisclosures: result.missedEarlyDisclosures,
       earlyDisclosureRiskDelta: result.earlyDisclosureRiskDelta,
       summary: result.summary,
       createdAt: nowIso,
